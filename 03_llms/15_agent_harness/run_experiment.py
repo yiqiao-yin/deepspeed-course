@@ -281,6 +281,35 @@ def main() -> None:
     print(f"    clause 2 (verif >= half)     {v['clause_2_verification_at_least_half']}")
     print(f"\n    VERDICT: {v['verdict']}\n")
 
+    # ---- are the N samples independent? ---------------------------------
+    # PRINTED, not merely stored. The first run of this lab wrote its
+    # per-task detail to results/*.json and then the pod was destroyed,
+    # taking the only copy with it -- the same way 06_riemann_scaling lost
+    # its matmul control. On rented hardware stdout is the artefact.
+    hist = results["C"].pass_count_histogram()
+    if hist:
+        n = args.n_samples
+        per_sample = results["C"].solve_rate
+        predicted = 1.0 - (1.0 - per_sample) ** n
+
+        print("  ARE THE SAMPLES INDEPENDENT?\n")
+        print(f"    per-sample success (arm C)         {per_sample:6.1%}")
+        print(f"    best-of-{n} IF independent          {predicted:6.1%}")
+        print(f"    best-of-{n} measured (arm B)        "
+              f"{results['B'].solve_rate:6.1%}")
+        print()
+        print(f"    how many of the {n} samples passed, per task:")
+        total_t = sum(hist.values())
+        for k in range(n + 1):
+            cnt = hist.get(k, 0)
+            bar = "#" * round(40 * cnt / max(total_t, 1))
+            print(f"      {k:>2} passing  {cnt:>3} task(s)  {bar}")
+        ends = hist.get(0, 0) + hist.get(n, 0)
+        print(f"\n    all-or-nothing tasks: {ends}/{total_t} "
+              f"({ends / max(total_t, 1):.0%})")
+        print("    Independent draws would spread across the middle; a")
+        print("    model repeating one mistake piles up at 0 and N.\n")
+
     gap = results["D"].solve_rate - results["A"].solve_rate
     closed = ((results["B"].solve_rate - results["A"].solve_rate) / gap) if gap else None
     if closed is not None:

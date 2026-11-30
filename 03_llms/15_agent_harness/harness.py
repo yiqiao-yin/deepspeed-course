@@ -53,6 +53,9 @@ class ArmResult:
     samples_drawn: int = 0
     output_tokens: int = 0
     verifier_calls: int = 0
+    # Scored but NOT used for selection -- see run_random_of_n. Kept apart
+    # so the cost table reports what the arm actually spent to choose.
+    diagnostic_verifier_calls: int = 0
     per_task: list[dict] = field(default_factory=list)
 
     @property
@@ -68,7 +71,23 @@ class ArmResult:
             "samples_drawn": self.samples_drawn,
             "output_tokens": self.output_tokens,
             "verifier_calls": self.verifier_calls,
+            "diagnostic_verifier_calls": self.diagnostic_verifier_calls,
+            "pass_count_histogram": self.pass_count_histogram(),
         }
+
+    def pass_count_histogram(self) -> dict:
+        """
+        How many of the N drawn samples passed, per task.
+
+        The shape is the evidence. Independent draws at rate p give a
+        Binomial(N, p) spread centred near N*p; a model that repeats its
+        mistake gives a U -- mostly 0, sometimes all N, little between.
+        """
+        hist: dict[int, int] = {}
+        for row in self.per_task:
+            if "n_passing" in row:
+                hist[row["n_passing"]] = hist.get(row["n_passing"], 0) + 1
+        return dict(sorted(hist.items()))
 
 
 Generate = Callable[[str, int], list[tuple[str, int]]]
@@ -133,12 +152,37 @@ def run_random_of_n(tasks, generate: Generate, n: int, seed: int = 0,
         for _, ntok in samples:
             res.samples_drawn += 1
             res.output_tokens += ntok
-        text, _ = samples[rng.randrange(len(samples))]
+
+        # SELECTION IS BLIND and happens first, before anything is scored.
+        pick = rng.randrange(len(samples))
+        text, _ = samples[pick]
         ok, why = verify(extract_code(text), task.tests)
+
+        # DIAGNOSTIC, not selection: score the other candidates too, purely
+        # to count how many of the N would have passed.
+        #
+        # This exists because the first run produced a number that could
+        # not be explained. Arm C measured a 40% per-sample rate, which
+        # under INDEPENDENT draws makes best-of-8 worth 1 - 0.6^8 = 98%.
+        # Arm B, whose oracle cannot miss a passing candidate, scored 47%.
+        # The only way both are true is that the samples are correlated --
+        # the model repeats its mistake. `n_passing` measures that directly
+        # instead of leaving it as arithmetic: independent draws give a
+        # Binomial(N, p) spread, correlated ones pile up at 0 and N.
+        #
+        # It cannot bias the arm: the pick was already made, and the extra
+        # verifier calls are counted separately so the cost table stays
+        # honest about what selection actually used.
+        n_passing = sum(
+            1 for text_i, _ in samples
+            if verify(extract_code(text_i), task.tests)[0])
+        res.diagnostic_verifier_calls += len(samples)
+
         res.total += 1
         res.solved += int(ok)
         res.verifier_calls += 1          # scoring only; selection was blind
-        res.per_task.append({"task_id": task.task_id, "ok": ok, "why": why})
+        res.per_task.append({"task_id": task.task_id, "ok": ok, "why": why,
+                             "n_passing": n_passing, "n_drawn": len(samples)})
     return res
 
 
