@@ -237,6 +237,18 @@ EXAMPLES = {
     "03_llms/13_qlora": dict(min_vram=24, gpus=1, disk=60,
                             script="train_qlora.py",
                             note="LoRA and QLoRA use ZeRO-2; peak VRAM is per GPU."),
+    "03_llms/15_agent_harness": dict(min_vram=24, gpus=1, disk=60,
+                            script="run_experiment.py",
+                            launcher="python",
+                            args="--max-tasks 60 --n-samples 8 --difficulty 3",
+                            note="launcher=python: this is INFERENCE. Four arms "
+                                 "generate samples from a frozen model -- no "
+                                 "optimizer, no gradients, no model state to "
+                                 "shard, so a distributed launcher would be "
+                                 "cargo cult. 24 GB holds both sizes "
+                                 "(Qwen3-8B is 16 GB in bf16), which matters: "
+                                 "the big-model arm must not win because it "
+                                 "got hardware the small one could not have."),
     "03_llms/12_prefill_decode": dict(min_vram=16, gpus=1, disk=20,
                                     script="serve_bench.py",
                                     launcher="python",

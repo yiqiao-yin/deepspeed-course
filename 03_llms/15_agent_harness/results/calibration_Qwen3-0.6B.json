@@ -1,0 +1,22 @@
+{
+  "model": "Qwen/Qwen3-0.6B",
+  "tasks_per_level": 48,
+  "seed": 20261129,
+  "peak_gb": 1.25,
+  "rows": [
+    {
+      "difficulty": 3,
+      "solve_rate": 0.25,
+      "solved": 12,
+      "total": 48,
+      "band": "usable"
+    },
+    {
+      "difficulty": 4,
+      "solve_rate": 0.16666666666666666,
+      "solved": 8,
+      "total": 48,
+      "band": "TOO HARD"
+    }
+  ]
+}
