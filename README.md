@@ -5,7 +5,7 @@
 
 ### 📖 **[Read the full course → yiqiao-yin.github.io/deepspeed-course](https://yiqiao-yin.github.io/deepspeed-course/)**
 
-The documentation site is the primary way to read this material: 74 pages with
+The documentation site is the primary way to read this material: 75 pages with
 the memory and communication arithmetic derived in full, ~200 cited papers, and
 diagrams. This README covers setup and cluster operations.
 
@@ -75,7 +75,7 @@ This repository provides a collection of basic frameworks and examples demonstra
 This repository is public; your credentials are not. Every key
 (`RUNPOD_API_KEY`, `HF_TOKEN`, `WANDB_API_KEY`) is read from the environment and
 never committed — a test scans every file on every push. The RunPod tooling
-never places your API key on rented hardware.
+never places your API key on provisioned hardware.
 
 See **[SECURITY.md](SECURITY.md)**.
 
@@ -119,7 +119,7 @@ on a driver older than CUDA 13 it installs cleanly and then reports
 Each example folder's README has an **Environment & Local Testing** section with
 its exact dependencies, GPU requirement, and download size.
 
-**24 of the 54 examples deliberately skip the `deepspeed` launcher** — using a
+**24 of the 55 examples deliberately skip the `deepspeed` launcher** — using a
 distributed launcher where there is nothing to distribute is cargo cult. The
 test is whether ZeRO has anything to shard: it partitions optimizer state,
 gradients and parameters, and a lab with none of the three gains nothing.
@@ -232,7 +232,8 @@ deepspeed-course/
 │   ├── 10_deepseek_from_scratch/ # Multi-head Latent Attention, built from the paper and measured
 │   ├── 11_moe/                  # Mixture of Experts: routing, load balancing, expert parallelism
 │   ├── 12_prefill_decode/       # Serving: head-of-line blocking, and when chunking LOSES
-│   └── 13_qlora/                # NF4 QLoRA vs bf16 LoRA: per-GPU memory under ZeRO-2
+│   ├── 13_qlora/                # NF4 QLoRA vs bf16 LoRA: per-GPU memory under ZeRO-2
+│   └── 14_zero3_quantized/      # ZeRO-3 parameter partitioning: BF16 vs NF4 at engine initialization
 ├── 04_video_text/         # Video in, text out
 │   ├── 01_hf_baseline/          # Foundational LLaVA / seq2seq video trainers
 │   ├── 02_qwen25vl/             # Qwen2.5-VL — a model that can represent TIME
@@ -316,7 +317,7 @@ Your GPU workload
 2. **Fair Scheduling**: SLURM ensures fair allocation based on priority/quota
 3. **Resource Isolation**: Prevents users from hogging all GPUs
 4. **Queue System**: Your job waits if resources aren't available
-5. **Accounting**: Tracks who uses what (billing, quotas)
+5. **Accounting**: Tracks resource use and quotas
 
 **What happens when you SSH:**
 - You land on a **login node** (no GPUs attached)
@@ -338,11 +339,10 @@ Run code immediately
 ```
 
 **Why no SLURM needed:**
-1. **Pre-allocated**: You rent the entire pod upfront
-2. **Dedicated Resources**: Those GPUs are YOURS for the rental period
-3. **Single User**: No competition - it's like renting a whole server
-4. **Pay-per-use**: You're billed for the entire time pod is running
-5. **No scheduling**: Run whatever, whenever - you own the resources
+1. **Pre-allocated**: GPUs are attached when the pod starts
+2. **Dedicated Resources**: The pod has an assigned set of GPUs
+3. **Single User**: Jobs run directly on the pod
+4. **No scheduler queue**: Start commands once the pod is running
 
 ---
 
@@ -352,7 +352,6 @@ Run code immediately
 |--------|-------------------|--------|
 | **Access Model** | Shared cluster | Dedicated pod |
 | **GPU Access** | Request via scheduler | Always available |
-| **When you pay** | Only when job runs | Entire pod lifetime |
 | **Multi-user** | Yes, hundreds | No, just you |
 | **Resource competition** | Yes, queue if busy | No, yours alone |
 | **Can run commands directly** | ❌ No (login node only) | ✅ Yes |
@@ -377,10 +376,6 @@ User B: Submit job when ready → GPU used 100%
 User C: Submit job when ready → GPU used 100%
 Total: 1 GPU, fully utilized, serves 3 users
 ```
-
-#### **Cost Model:**
-- **CoreWeave**: Pay only for GPU hours used (like AWS Lambda)
-- **RunPod**: Pay for entire rental period (like renting a car)
 
 #### **Scale:**
 - **SLURM** can manage 10,000+ GPUs across 1000+ nodes
@@ -420,9 +415,8 @@ This gives you RunPod-like experience, but:
 - Efficient: planes stay full
 
 #### **RunPod = Private Jet ✈️**
-- You own/rent the jet for the day
+- You have exclusive access during your reservation
 - Board anytime, no waiting
-- More expensive per person
 - Jet might sit idle while you're at lunch
 
 ---
@@ -432,7 +426,6 @@ This gives you RunPod-like experience, but:
 **Use SLURM/CoreWeave when:**
 - ✅ Running batch training jobs (submit and forget)
 - ✅ Need massive scale (100+ GPUs)
-- ✅ Want cost efficiency (only pay for actual compute)
 - ✅ Research/academic environment
 - ✅ Jobs can wait in queue
 - ✅ Training runs for hours/days
@@ -453,11 +446,11 @@ You **can** SSH into CoreWeave, but you're on a **login node without GPUs**. To 
 1. **Batch jobs**: `sbatch script.sh` (submit and check later)
 2. **Interactive**: `srun --gres=gpu:1 --pty bash` (wait for GPU, then interactive)
 
-RunPod gives you the GPU immediately because you're **renting the entire pod**. CoreWeave makes you **request GPU time** because it's a **shared cluster**.
+RunPod attaches GPUs directly to your pod. CoreWeave makes you **request GPU time** because it's a **shared cluster**.
 
 **Think of it like:**
-- **RunPod** = Renting a whole Airbnb 🏠 (dedicated, always available)
-- **CoreWeave** = Using a hotel room 🏨 (book when you need it, efficient)
+- **RunPod** = A dedicated pod (GPUs available while the pod runs)
+- **CoreWeave** = A shared cluster (GPUs allocated by the scheduler)
 
 ---
 
@@ -795,11 +788,6 @@ For language models or vision-language models, it is recommended to use the **Ru
 
 Best for: Large-scale distributed training, multi-node experiments
 
-**Pricing Summary:**
-- GPU Cost: $30.32 / hr
-- Running Pod Disk Cost: $0.011 / hr
-- Stopped Pod Disk Cost: $0.014 / hr
-
 **Pod Summary:**
 - 8x H200 SXM (1128 GB VRAM)
 - 2008 GB RAM • 224 vCPU
@@ -807,14 +795,9 @@ Best for: Large-scale distributed training, multi-node experiments
 
 ---
 
-**Cost-Effective Single-GPU Setup**
+**A40 Pod Setup**
 
 Best for: Long training runs, single-GPU experiments, development
-
-**Pricing Summary:**
-- GPU Cost: $4 / hr
-- Running Pod Disk Cost: $0.011 / hr
-- Stopped Pod Disk Cost: $0.014 / hr
 
 **Pod Summary:**
 - 10x A40 (480 GB VRAM)

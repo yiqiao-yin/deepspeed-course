@@ -1,0 +1,51 @@
+
+RUN: bf16-kigzgn31
+
+Rank: 0
+Transformer layers: 36
+Eligible projection tensors: 252
+logical_parameters: 4038983168
+shard_elements: 2019491584
+shard_bytes: 4055498240
+partitioned_tensors: 902
+missing_shard_tensors: 0
+unknown_logical_parameter_tensors: 0
+trainable_parameters: 16515072
+
+Rank: 1
+Transformer layers: 36
+Eligible projection tensors: 252
+logical_parameters: 4038983168
+shard_elements: 2019491584
+shard_bytes: 4055498240
+partitioned_tensors: 902
+missing_shard_tensors: 0
+unknown_logical_parameter_tensors: 0
+trainable_parameters: 16515072
+
+RUN: bf16-q6x075dz
+
+Rank: 0
+Transformer layers: 36
+Eligible projection tensors: 252
+logical_parameters: 4038983168
+shard_elements: 2019491584
+shard_bytes: 4055498240
+partitioned_tensors: 902
+missing_shard_tensors: 0
+unknown_logical_parameter_tensors: 0
+trainable_parameters: 16515072
+
+Rank: 1
+Transformer layers: 36
+Eligible projection tensors: 252
+logical_parameters: 4038983168
+shard_elements: 2019491584
+shard_bytes: 4055498240
+partitioned_tensors: 902
+missing_shard_tensors: 0
+unknown_logical_parameter_tensors: 0
+trainable_parameters: 16515072
+
+BOTH BF16 RUNS PASSED
+ALL FOUR RANK SUMMARIES MATCH
