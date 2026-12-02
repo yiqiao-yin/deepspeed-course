@@ -199,3 +199,39 @@ The Stage A launcher emitted this completion line. The excerpt omits the pod-loc
 ```text
 All rank measurements saved in …/runs/bf16-88vk6z4g
 ```
+
+<!-- BEGIN PR125 RECORDED EVIDENCE -->
+# Recorded benchmark evidence — PR #125
+
+> These original records were recovered from the three checksum-verified private evidence archives. The links below point to per-run files checked against the archived originals.
+
+This layout follows the accepted `03_llms/13_qlora/README.md` section **Recorded benchmark evidence**: direct file links to JSON measurements and available execution logs, rather than only an archive checksum.
+
+| Stage | Model | Arm | Rank 0 JSON | Rank 1 JSON | Completion manifest | Execution log | Note |
+|---|---|---|---|---|---|---|---|
+| A | Qwen3-0.6B | BF16 | [Rank 0](results/2026-11-28/A-20261128T005453Z/runs/bf16-88vk6z4g/bf16_rank0.json) | [Rank 1](results/2026-11-28/A-20261128T005453Z/runs/bf16-88vk6z4g/bf16_rank1.json) | [Manifest](results/2026-11-28/A-20261128T005453Z/runs/bf16-88vk6z4g/measurements_complete.json) | [View stdout](results/2026-11-28/A-20261128T005453Z/stdout.log) | control |
+| B0 | Qwen3-0.6B | BF16 | [Rank 0](results/2026-11-28/B0-20261128T012943Z/runs/bf16-6afirxf8/bf16_rank0.json) | [Rank 1](results/2026-11-28/B0-20261128T012943Z/runs/bf16-6afirxf8/bf16_rank1.json) | [Manifest](results/2026-11-28/B0-20261128T012943Z/runs/bf16-6afirxf8/measurements_complete.json) | [View stdout](results/2026-11-28/B0-20261128T012943Z/stdout.log) | matched small-model baseline |
+| B1 | Qwen3-0.6B | NF4 | [Rank 0](results/2026-11-28/B1-20261128T013755Z/runs/nf4-lyz09vug/nf4_rank0.json) | [Rank 1](results/2026-11-28/B1-20261128T013755Z/runs/nf4-lyz09vug/nf4_rank1.json) | [Manifest](results/2026-11-28/B1-20261128T013755Z/runs/nf4-lyz09vug/measurements_complete.json) | [View stdout](results/2026-11-28/B1-20261128T013755Z/stdout.log) | matched small-model NF4 |
+| C1 (primary) | Qwen3-4B | BF16 | [Rank 0](results/2026-11-28/C1-20261128T020616Z/runs/bf16-kigzgn31/bf16_rank0.json) | [Rank 1](results/2026-11-28/C1-20261128T020616Z/runs/bf16-kigzgn31/bf16_rank1.json) | [Manifest](results/2026-11-28/C1-20261128T020616Z/runs/bf16-kigzgn31/measurements_complete.json) | [View stdout](results/2026-11-28/C1-20261128T020616Z/stdout.log) | 4B baseline with archived launch |
+| C1 (additional) | Qwen3-4B | BF16 | [Rank 0](results/2026-11-28/C1-20261128T020616Z/runs/bf16-q6x075dz/bf16_rank0.json) | [Rank 1](results/2026-11-28/C1-20261128T020616Z/runs/bf16-q6x075dz/bf16_rank1.json) | [Manifest](results/2026-11-28/C1-20261128T020616Z/runs/bf16-q6x075dz/measurements_complete.json) | Not independently archived for this additional set | extra set; independent launch/timing not archived |
+| C2 | Qwen3-4B | NF4 | [Rank 0](results/2026-11-28/C2-20261128T021640Z/runs/nf4-j0_ir2gd/nf4_rank0.json) | [Rank 1](results/2026-11-28/C2-20261128T021640Z/runs/nf4-j0_ir2gd/nf4_rank1.json) | [Manifest](results/2026-11-28/C2-20261128T021640Z/runs/nf4-j0_ir2gd/measurements_complete.json) | [View stdout](results/2026-11-28/C2-20261128T021640Z/stdout.log) | 4B NF4 comparison |
+
+Each archived launch directory additionally contains `stderr.log`, `setup.log`, `rank-device-probe.log`, `exit-code.txt`, `start-utc.txt`, `end-utc.txt`, `runtime-seconds.txt`, hardware/provenance records, and available validation logs. See [file checksums](results/2026-11-28/SHA256SUMS.txt) for a complete listing.
+
+**Evidence scope:** six measurement sets and twelve rank reports; five independently documented launches. The additional C1 BF16 measurement set `bf16-q6x075dz` has its rank reports and manifest but lacks an independent launcher log and timing record. No additional runs were performed. The measurement stops after DeepSpeed engine initialization (zero training steps).
+
+**Interpretation:** in the tested two-rank configuration, eligible BF16 and NF4 packed projection-weight backing payloads are partitioned after engine initialization; the logical weight count and packed NF4 payload size must not be conflated. Do not infer training success, NF4 quantization-state partitioning, broader-model generality, or statistical repeatability.
+
+## Comparison with accepted PR #122 (`13_qlora`)
+
+| Evidence practice | Accepted PR #122 | PR #125 review copy |
+|---|---|---|
+| Direct JSON links in README | Five benchmark JSON links | Twelve per-rank JSON links plus six manifests |
+| Direct execution log links | Five run log links | Five archived launcher stdout links; corresponding stderr/setup files retained |
+| Recalculation | `analyze_results.py` reads five JSON benchmark results | Reports and published memory totals can be independently checked; this preview does **not** claim a new analysis script |
+| Runs and claims | Five complete training benchmark runs (3 RTX 3090, 2 RTX 4090), 40 steps per arm | Six initialization measurement sets; five archived launches; zero training steps |
+| Outcome | Quantified QLoRA peak memory and training timing under ZeRO-2 | Tests NF4 packed-weight payload partitioning under ZeRO-3 after initialization |
+| Known limitation | Small training sample and no model-quality claim | Extra C1 launch not independently archived, single NF4 launch per model setting, initialization only |
+
+The recorded evidence is the basis for feedback on the current work. Additional GPU validation can be scoped after advisor review; no additional tests are implied by these links.
+<!-- END PR125 RECORDED EVIDENCE -->

@@ -1,0 +1,36 @@
+index, name, uuid, pci.bus_id, driver_version, memory.total [MiB]
+0, NVIDIA A40, GPU-a9994746-c4c5-c087-b72d-3b8ecf564e41, 00000000:57:00.0, 595.112.07, 46068 MiB
+1, NVIDIA A40, GPU-e0e55e7b-f71c-f212-d637-2f86b5b44360, 00000000:D5:00.0, 595.112.07, 46068 MiB
+	[4mGPU0	GPU1	NIC0	NIC1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	SYS	SYS	SYS	0-23,48-71	0		N/A
+GPU1	SYS	 X 	NODE	NODE	24-47,72-95	1		N/A
+NIC0	SYS	NODE	 X 	PIX				
+NIC1	SYS	NODE	PIX	 X 				
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+
+NIC Legend:
+
+  NIC0: rocep177s0f0
+  NIC1: rocep177s0f1
+
+nvcc: NVIDIA (R) Cuda compiler driver
+Copyright (c) 2005-2025 NVIDIA Corporation
+Built on Fri_Feb_21_20:23:50_PST_2025
+Cuda compilation tools, release 12.8, V12.8.93
+Build cuda_12.8.r12.8/compiler.35583870_0
+               total        used        free      shared  buff/cache   available
+Mem:           503Gi        89Gi       225Gi        22Gi       213Gi       413Gi
+Swap:             0B          0B          0B
+Filesystem      Size  Used Avail Use% Mounted on
+overlay          80G   16M   80G   1% /
+cat: /sys/fs/cgroup/memory.max: No such file or directory
+99999997952

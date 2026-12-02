@@ -1,0 +1,15 @@
+_CudaDeviceProperties(name='NVIDIA A40', major=8, minor=6, total_memory=45490MB, multi_processor_count=84, uuid=19b43b15-aeec-5b5a-bf6f-97b0c453fd09, pci_bus_id=87, pci_device_id=0, pci_domain_id=0, L2_cache_size=6MB)
+_CudaDeviceProperties(name='NVIDIA A40', major=8, minor=6, total_memory=45490MB, multi_processor_count=84, uuid=7641651a-cc09-278d-cc2c-05bcf6255baa, pci_bus_id=152, pci_device_id=0, pci_domain_id=0, L2_cache_size=6MB)
+torch 2.11.0+cu128
+deepspeed 0.20.0
+transformers 5.16.1
+bitsandbytes 0.50.2
+peft 0.20.0
+huggingface-hub 1.33.0
+CUDA AND BF16 PREFLIGHT PASSED
+Model: Qwen/Qwen3-4B
+Checkpoint revision: 1cfa9a7208912126459214e8b04321603b3df60c
+Fetching 13 files:   0%|          | 0/13 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Fetching 13 files:  46%|████▌     | 6/13 [00:00<00:00, 49.27it/s]Fetching 13 files:  85%|████████▍ | 11/13 [00:00<00:00, 10.65it/s]Fetching 13 files: 100%|██████████| 13/13 [00:13<00:00,  1.00s/it]
+Verified snapshot: /workspace/zero3-hf-cache/hub/models--Qwen--Qwen3-4B/snapshots/1cfa9a7208912126459214e8b04321603b3df60c
+CHECKPOINT VERIFICATION PASSED
