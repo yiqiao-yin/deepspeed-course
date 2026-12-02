@@ -238,7 +238,7 @@ EXAMPLES = {
                                          "the routing lesson itself runs on CPU "
                                          "via `uv run moe.py`."),
     ZERO3_EXAMPLE: dict(min_vram=24, gpus=2, disk=80,
-                                       script="train_zero3.py",
+                                       script="measure_zero3.py",
                                        args="--arm bf16",
                                        note="Two GPUs required for ZeRO-3 BF16 versus NF4 partitioning research."),
     "03_llms/13_qlora": dict(min_vram=24, gpus=1, disk=60,
@@ -750,7 +750,7 @@ def cmd_recommend(args):
     return 0
 
 
-def zero3_rank_reports(run_dir, manifest_path):
+def zero3_rank_reports(run_dir: pathlib.Path, manifest_path: pathlib.Path) -> list[pathlib.Path]:
     """Validate the manifest and the identity of every expected rank report."""
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     arm, world_size = manifest["arm"], manifest["world_size"]
@@ -772,7 +772,7 @@ def zero3_rank_reports(run_dir, manifest_path):
     return paths
 
 
-def upload_zero3(output_root, upload_url):
+def upload_zero3(output_root: str | pathlib.Path, upload_url: str) -> int:
     """Upload artifacts for the one run created inside this launch's root."""
     try:
         manifests = list(pathlib.Path(output_root).glob("*/measurements_complete.json"))
@@ -1040,7 +1040,7 @@ def _create_pod(args):
     return pod
 
 
-def cmd_run(args):
+def cmd_run(args: argparse.Namespace) -> int:
     spec = EXAMPLES.get(args.example)
     if not spec:
         sys.exit(f"Unknown example {args.example!r}")
@@ -1226,7 +1226,7 @@ def collect(topic: str, wait: bool, wait_seconds: int, interval: int) -> bool:
     return done
 
 
-def cmd_fetch(args):
+def cmd_fetch(args: argparse.Namespace) -> int:
     """Poll the results topic and save everything under runpod/results/<topic>/."""
     failed = False
     try:

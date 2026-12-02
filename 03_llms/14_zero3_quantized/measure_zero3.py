@@ -5,10 +5,10 @@ and after LoRA attachment and after deepspeed.initialize(). It makes no claims
 about cross-rank replication, training quality, or ZeRO-3 speed or memory gains.
 
 CPU check:
-    python train_zero3.py --arm bf16 --plan
+    python measure_zero3.py --arm bf16 --plan
 Linux, 2 GPUs (one arm per separate launch):
-    deepspeed --num_gpus=2 train_zero3.py --arm bf16
-    deepspeed --num_gpus=2 train_zero3.py --arm nf4
+    deepspeed --num_gpus=2 measure_zero3.py --arm bf16
+    deepspeed --num_gpus=2 measure_zero3.py --arm nf4
 
 Each launch reserves a fresh subdirectory under --output-dir, shared by its
 ranks. Use measurements_complete.json to identify runs with all rank reports.
@@ -16,12 +16,45 @@ The manifest records collection completion. Scientific validation is separate.
 A null logical count means the original element count was unavailable.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import math
 import os
 import tempfile
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Protocol, TypedDict
+
+if TYPE_CHECKING:
+    from peft import PeftModel
+    from torch.nn import Parameter
+    from transformers import PreTrainedModel
+    from transformers.integrations import HfDeepSpeedConfig
+
+
+JSONDict = dict[str, Any]
+
+
+class NamedParameters(Protocol):
+    def named_parameters(self) -> Iterator[tuple[str, Parameter]]: ...
+
+
+class RankAssignment(TypedDict):
+    rank: int
+    local_rank: int
+    hostname: str
+    cuda_visible_devices: str | None
+
+
+class DistributedContext(TypedDict):
+    rank: int
+    local_rank: int
+    world_size: int
+    device: str
+    rank_assignments: list[RankAssignment]
+
 
 MODEL_ID = "Qwen/Qwen3-4B"
 CONTROL_MODEL_ID = "Qwen/Qwen3-0.6B"
@@ -29,7 +62,7 @@ CONFIGS = {"bf16": "ds_config_bf16.json", "nf4": "ds_config_nf4.json"}
 LAB_DIR = Path(__file__).resolve().parent
 
 
-def load_config(arm):
+def load_config(arm: str) -> JSONDict:
     """Reject configurations that cannot represent this experiment."""
     path = LAB_DIR / CONFIGS[arm]
     with path.open(encoding="utf-8") as file:
@@ -43,13 +76,32 @@ def load_config(arm):
     return config
 
 
-def initialize_distributed():
+def require_gpu() -> None:
+    """Fail before loading DeepSpeed when the CUDA diagnostic cannot run."""
+    try:
+        import torch
+    except ModuleNotFoundError as error:
+        if error.name != "torch":
+            raise
+    else:
+        if torch.cuda.is_available():
+            return
+
+    raise SystemExit(
+        "This diagnostic needs CUDA and PyTorch on two GPUs. "
+        "Use --plan or ALLOW_CPU=1 for the CPU-only configuration check. "
+        "For GPU options, run from the repository root: "
+        "uv run runpod/runpod_ctl.py recommend 03_llms/14_zero3_quantized"
+    )
+
+
+def initialize_distributed() -> DistributedContext:
     """Initialize processes; reject single-rank or misassigned devices."""
+    require_gpu()
+
     import torch
     import deepspeed
 
-    if not torch.cuda.is_available():
-        raise RuntimeError("CUDA required; use --plan for CPU-only checks")
     if "LOCAL_RANK" not in os.environ:
         raise RuntimeError("Missing LOCAL_RANK; launch through deepspeed --num_gpus=2")
     local_rank = int(os.environ["LOCAL_RANK"])
@@ -74,7 +126,7 @@ def initialize_distributed():
             "device": f"cuda:{local_rank}", "rank_assignments": assignments}
 
 
-def parameter_partition_details(model):
+def parameter_partition_details(model: NamedParameters) -> list[JSONDict]:
     """Report each rank's parameter views and primary ZeRO backing shards."""
     result = []
     for name, param in model.named_parameters():
@@ -88,7 +140,7 @@ def parameter_partition_details(model):
         param_quant_state = getattr(param, "quant_state", None)
         shard_quant_state = getattr(shard, "quant_state", None)
 
-        def quant_metadata(field, fallback=None):
+        def quant_metadata(field: str, fallback: Any=None) -> Any:
             value = getattr(param_quant_state, field, None)
             if value is None:
                 value = getattr(shard_quant_state, field, None)
@@ -162,7 +214,7 @@ def parameter_partition_details(model):
     return result
 
 
-def classify_partition_state(row):
+def classify_partition_state(row: Mapping[str, Any]) -> str:
     """Compare ZeRO's partition capacity with the size ZeRO partitioned."""
     if row["deepspeed_managed"]:
         if row["shard_elements"] is None:
@@ -215,7 +267,7 @@ def classify_partition_state(row):
     return "unmanaged_parameter"
 
 
-def parameter_stats(model):
+def parameter_stats(model: NamedParameters) -> JSONDict:
     """Aggregate tensor payload bytes separately for views and primary shards.
 
     Quantization metadata and allocator overhead are outside these totals.
@@ -224,7 +276,7 @@ def parameter_stats(model):
     trainable = [row for row in details if row["requires_grad"]]
     frozen = [row for row in details if not row["requires_grad"]]
 
-    def logical_total(rows):
+    def logical_total(rows: Sequence[Mapping[str, Any]]) -> int | None:
         counts = [row["logical_elements"] for row in rows]
         return None if None in counts else sum(counts)
 
@@ -248,7 +300,7 @@ def parameter_stats(model):
     }
 
 
-def load_model(arm, config, model_id=MODEL_ID):
+def load_model(arm: str, config: JSONDict, model_id: str=MODEL_ID) -> tuple[PreTrainedModel, HfDeepSpeedConfig]:
     """Register ZeRO-3 before model creation; keep HF config alive."""
     import torch
     from transformers import AutoModelForCausalLM, BitsAndBytesConfig
@@ -268,7 +320,7 @@ def load_model(arm, config, model_id=MODEL_ID):
     return model, ds_config
 
 
-def create_run_directory(output_dir, arm):
+def create_run_directory(output_dir: str | Path, arm: str) -> Path:
     """Reserve an isolated results directory on the ranks' shared filesystem."""
     root = Path(output_dir)
     if not root.is_absolute():
@@ -277,7 +329,7 @@ def create_run_directory(output_dir, arm):
     return Path(tempfile.mkdtemp(prefix=f"{arm}-", dir=root.resolve()))
 
 
-def save_rank_results(stats, run_dir):
+def save_rank_results(stats: JSONDict, run_dir: Path) -> Path:
     """Publish one rank's measurements atomically inside its run directory."""
     path = run_dir / f"{stats['arm']}_rank{stats['rank']}.json"
     temporary = path.with_suffix(".json.tmp")
@@ -288,7 +340,7 @@ def save_rank_results(stats, run_dir):
     return path
 
 
-def mark_measurements_complete(run_dir, arm, world_size):
+def mark_measurements_complete(run_dir: Path, arm: str, world_size: int) -> None:
     """Publish a manifest only after every expected rank file exists."""
     rank_files = [f"{arm}_rank{rank}.json" for rank in range(world_size)]
     missing = [name for name in rank_files if not (run_dir / name).is_file()]
@@ -304,7 +356,7 @@ def mark_measurements_complete(run_dir, arm, world_size):
     temporary.replace(path)
 
 
-def attach_lora(model, arm):
+def attach_lora(model: PreTrainedModel, arm: str) -> PeftModel:
     """Freeze the base model and attach identical LoRA adapters."""
 
     from peft import (
@@ -356,12 +408,12 @@ def attach_lora(model, arm):
     return model
 
 
-def measure_model_loading(arm, config, output_dir, model_id=MODEL_ID):
+def measure_model_loading(arm: str, config: JSONDict, output_dir: str | Path, model_id: str=MODEL_ID) -> JSONDict:
     """Measure parameter state before and after DeepSpeed engine initialization."""
-    import torch
     from importlib.metadata import version
 
     distributed = initialize_distributed()
+    import torch
     rank = distributed["rank"]
     run_directory = [str(create_run_directory(output_dir, arm)) if rank == 0 else None]
     torch.distributed.broadcast_object_list(run_directory, src=0)
@@ -430,7 +482,7 @@ def measure_model_loading(arm, config, output_dir, model_id=MODEL_ID):
     return stats
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arm", choices=tuple(CONFIGS), required=True)
     parser.add_argument("--model", choices=(MODEL_ID, CONTROL_MODEL_ID), action="append",
@@ -446,7 +498,7 @@ def main():
     if args.local_rank is not None:
         os.environ.setdefault("LOCAL_RANK", str(args.local_rank))
     config = load_config(args.arm)
-    if args.plan:
+    if args.plan or os.environ.get("ALLOW_CPU") == "1":
         print(f"Model: {model_id}\nArm: {args.arm}\nZeRO stage: 3")
         print("PASS: configuration structure valid. GPU measurements: NOT PERFORMED")
         return

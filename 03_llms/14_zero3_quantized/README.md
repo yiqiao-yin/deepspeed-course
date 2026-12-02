@@ -2,23 +2,108 @@
 
 ## What this demonstrates
 
-Does storing Qwen3-4B's frozen base weights in NF4 change which parameters have ZeRO-3 backing shards after DeepSpeed engine initialization?
+[Issue #124](https://github.com/yiqiao-yin/deepspeed-course/issues/124) asked whether NF4 prevents ZeRO-3 from partitioning Qwen3-4B base-model parameters. The original working hypothesis was that the quantized model would bypass partitioning and leave packed weights replicated across ranks. Once the BF16 control shows half-size shards, finding half of each NF4 packed payload in its primary backing shard on each rank would falsify the replication prediction for this setup.
 
-- **Baseline and null hypothesis:** The BF16 arm supplies the stage-matched baseline. After engine initialization, the NF4 arm shows the same pattern of ZeRO-3 management and partitioning for corresponding eligible parameters.
-- **Alternative hypothesis:** The NF4 arm shows a different pattern after initialization, such as packed base weights without primary ZeRO shards. An earlier difference during model loading may disappear after engine initialization. Missing or inconsistent metadata makes the comparison inconclusive for those tensors.
-- **Budget:** One model load, LoRA attachment, and engine initialization per arm per launch, with two ranks and zero optimizer steps.
+**Baseline:** Stage-matched BF16 ZeRO-3 on each checkpoint. The 0.6B BF16 control was run on two GPU pairs before interpreting the NF4 comparison. The 4B BF16 control provides the baseline for the primary 4B comparison.
 
-Within each BF16/NF4 comparison, use the same model ID and resolved checkpoint revision, ZeRO stage 3, BF16 compute, and LoRA adapter configuration. Both paths register the Hugging Face DeepSpeed config before loading. BF16 loads unquantized weights and explicitly freezes the base model. NF4 requests bitsandbytes 4-bit weights with double quantization and BF16 compute, lets the loader select the current rank's CUDA device, and applies PEFT's k-bit preparation. The paths use the same LoRA targets and settings. The locked Transformers source gates its `deepspeed.zero.Init` branch on non-quantized loading. Measure both arms after engine initialization to determine whether the loading difference persists. Compare matching named base tensors separately from the adapters and compare the same execution stage on each rank. The comparison covers the two initialization paths as implemented, including NF4-specific preparation. It measures neither training quality nor throughput.
+**Budget:** Two NVIDIA A40 GPUs on one node with one rank per GPU. Each launch loads one checkpoint, attaches LoRA, and initializes ZeRO-3 with zero training steps. Each NF4 setting has one documented launch.
+
+The archives contain six complete measurement sets and independently preserved execution records for five launches. The extra 4B BF16 set lacks its own launcher log and timing record.
+
+The diagnostic builds on [ZeRO](https://arxiv.org/abs/1910.02054), [LoRA](https://arxiv.org/abs/2106.09685), and [QLoRA](https://arxiv.org/abs/2305.14314), which introduced NF4. It follows the course’s [QLoRA lab](https://github.com/yiqiao-yin/deepspeed-course/tree/main/03_llms/13_qlora) for adapter and quantization setup, and uses the course’s MIT-licensed RunPod tooling.
+
+## Configuration and measurements
+
+The hardware-validated commit is `2f7bd0ad73f69c436068e8255756d2bccc09a5c3`. The publication revision adds a CPU preflight and an explicit CPU plan mode. The GPU measurement procedure and configurations are unchanged. The manual RunPod runs used two NVIDIA A40 GPUs per node, 46,068 MiB reported per GPU, and driver 595.112.07. The rank probe recorded distinct GPUs and successful NCCL checks. Launcher logs report image NCCL package 2.25.1-1, while the locked Python environment installed `nvidia-nccl-cu12==2.28.9`. The logs do not identify the NCCL library loaded at runtime. The environment used Python 3.12, uv 0.13.4, Torch 2.11.0+cu128, DeepSpeed 0.20.0, Transformers 5.16.1, bitsandbytes 0.50.2, PEFT 0.20.0, and huggingface-hub 1.33.0.
+
+Both arms used ZeRO-3, BF16 compute, microbatch size 1 per GPU, gradient accumulation 4, and LoRA rank 8, alpha 16, dropout 0, with no bias. The NF4 arm used double quantization, block size 64, and packed `uint8` weights. The models were `Qwen/Qwen3-0.6B` and `Qwen/Qwen3-4B`. Checkpoint revisions, run IDs, archive checksums, and raw integer byte counts are in the [reproducibility manifest](REPRODUCIBILITY.md).
+
+The rank reports record three snapshots:
+
+1. `before_lora` after loading the model.
+2. `before_engine` after attaching LoRA and freezing base weights.
+3. `after_engine` after `deepspeed.initialize()`.
+
+The projection cohort contains q, k, v, o, gate, up, and down weights in every transformer layer. Identify all seven by name and verify they are frozen after LoRA. The BF16 weights can still be trainable at the first snapshot. Compare the same projection names across stages, accounting for the PEFT wrapper. Report embeddings, normalization, and adapters separately. Logical NF4 counts use the product of the original quantization shape. BF16 counts use the uncompressed element count. Shard bytes use the backing tensor's element size.
+
+For a partitioned weight, `local_elements` counts the transient parameter view. That view can be empty outside a gather or expose the full payload during a gather. In the after-engine reports, the views have zero elements while the backing shards are present. Use the backing shard capacity (`ds_tensor.numel()`) relative to the full representation size that ZeRO partitions (`ds_numel`) and account for padding to measure the per-rank share. The eligible rows have zero padding, so the ratio is exactly 1/2 for BF16 logical elements and NF4 packed elements. The NF4 logical count comes from the original quantization shape.
+
+## Initialization pathways
+
+```mermaid
+flowchart LR
+    subgraph BF["BF16"]
+        direction TB
+        BLoad["Load BF16 model<br/>Half-size shards per rank"]
+        BLoRA["Attach LoRA<br/>Base shards retained"]
+        BEngine["Initialize DeepSpeed engine<br/>Base shards retained"]
+        BFinal["Final BF16 backing shards<br/>Rank 0: half · Rank 1: half"]
+        BLoad --> BLoRA --> BEngine --> BFinal
+    end
+
+    subgraph NF["NF4"]
+        direction TB
+        NLoad["Load NF4 model<br/>Full packed payload/rank"]
+        NLoRA["Attach LoRA<br/>Full packed payload/rank"]
+        NEngine["Initialize DeepSpeed engine<br/>Split packed payload"]
+        NFinal["Final NF4 backing shards<br/>Rank 0: half · Rank 1: half"]
+        NLoad --> NLoRA --> NEngine --> NFinal
+    end
+
+    BF ~~~ NF
+
+    classDef deep   fill:#08182a,stroke:#2d5a86,stroke-width:1.5px,color:#ffffff
+    classDef dark   fill:#0a1f33,stroke:#2d5a86,stroke-width:1.5px,color:#ffffff
+    classDef base   fill:#16324f,stroke:#3f6f9f,stroke-width:1.5px,color:#ffffff
+    classDef bright fill:#1e5f8f,stroke:#63a3d0,stroke-width:1.5px,color:#ffffff
+    classDef steel  fill:#28527a,stroke:#6aa2cd,stroke-width:1.5px,color:#ffffff
+
+    class BLoad,NLoad,BEngine base
+    class BLoRA,NLoRA steel
+    class NEngine bright
+    class BF,NF,BFinal,NFinal deep
+```
+
+NF4 partitioning first appears at engine initialization in the tested two-rank runs. Each half refers to its arm’s full projection-weight representation: BF16 elements or NF4 packed bytes. The diagram follows the base projection weights that are frozen at LoRA attachment. LoRA parameters and separate quantization state are outside its scope.
+
+## Verified observations
+
+| Model | Frozen projections | Logical projection elements | BF16 backing elements per rank at all three snapshots | NF4 packed bytes per rank at first two snapshots | NF4 backing bytes per rank after engine |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3-0.6B | 196 | 440,401,920 | 220,200,960 | 220,200,960 | 110,100,480 |
+| Qwen3-4B | 252 | 3,633,315,840 | 1,816,657,920 | 1,816,657,920 | 908,328,960 |
+
+- **Before LoRA and before engine.** BF16 already held half of the logical projection elements in backing shards on each rank. NF4 held the full packed payload in each rank's parameter views, with no ZeRO backing shards. BF16 base weights remained BF16 during LoRA attachment. NF4 preparation promoted nonquantized parameters to FP32 at the before-engine snapshot.
+- **After engine.** All eligible projections had an available backing shard on the rank's CUDA device with zero padding. BF16 retained half of the logical elements per rank. NF4 held half of the full packed payload per rank. Each packed byte represents two logical weights, so each NF4 shard has one byte per four logical weights. The parameter views had zero local elements in both arms at this snapshot.
+- **Other parameters.** The after-engine reports contain 702 sharded named tensors at 0.6B and 902 at 4B per rank. The projection cohort is a subset. Embeddings and normalization weights have BF16 backing shards. The named-parameter inventory has no independent output-head entry. Only LoRA adapters are trainable after attachment, with 5,046,272 logical parameters at 0.6B and 16,515,072 at 4B. Adapter shards are FP32 in BF16 runs and BF16 in NF4 runs.
+- **Coverage.** At all three snapshots, every report has zero unknown logical counts and zero missing shards among ZeRO-managed tensors. The pre-engine NF4 tensors are unmanaged, so they do not count as missing shards in those snapshots.
+
+| Model | Arm | End allocated MiB/rank | Peak allocated MiB/rank | Backing shard MiB/rank | `unknown_logical_parameter_tensors` per rank at each snapshot |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Qwen3-0.6B | BF16 | 609.08 | 1,044.58 | 578.06 | 0 |
+| Qwen3-0.6B | NF4 | 265.35 | 1,127.33 | 258.25 | 0 |
+| Qwen3-4B | BF16 | 3,888.65 | 4,970.09 | 3,867.62 | 0 |
+| Qwen3-4B | NF4 | 1,323.02 | 4,100.50 | 1,253.12 | 0 |
+
+The PyTorch allocator baseline was zero on each rank. The peak spans the interval from before loading through engine initialization. Backing shard bytes sum all named parameter shards and exclude separate quantization state. Allocated bytes omit reserved allocator memory and other device allocations outside PyTorch. Convert raw bytes by dividing by 1,048,576 and rounding once to two decimals with ties to even. Compute percentage changes from the raw byte counts. Despite a 56.43% lower end allocation, **0.6B NF4 increased peak allocated memory by 82.75 MiB per rank (7.92%)**. The 4B NF4 end and peak allocations decreased by 65.98% and 17.50%, respectively.
+
+## Interpretation and limitations
+
+In the tested two-GPU environment, NF4 quantization did not prevent ZeRO-3 from partitioning frozen projection weight payloads after DeepSpeed engine initialization. This contradicts the original replication hypothesis within the measured initialization-time scope.
+
+Shard sizes and metadata establish the observed local payload partitioning. The evidence does not establish complementary shard contents, numerical reconstruction, quantization-state partitioning, successful distributed training, or compatibility beyond the tested configurations. The single peak reading cannot locate the operation behind the 0.6B increase. The arms differ in both model loading and PEFT preparation, so allocator differences apply to the implemented paths as a whole.
+
+The 0.6B BF16 rank reports match across different GPU pairs after accounting for run ID and rank-assignment metadata. Both C1 BF16 result sets match after accounting for run ID. C1's first validator failed when it expected one run directory and found two. Its second validation covered both, but only one result set has a matching launcher log and timing record. Each NF4 arm has one run, so cross-rank agreement does not establish repeatability. Archived snapshot checks report the checkpoint revisions, while the launcher passes model IDs and the loader leaves the revision argument unset.
 
 ## Hardware requirements
 
 Use Linux and two BF16-capable NVIDIA GPUs on one host, with a driver compatible with the locked CUDA 12.8 PyTorch build. Each rank needs its own visible device. Use a filesystem accessible to both ranks for results.
 
-The current planning settings are 24 GB VRAM per GPU and 80 GB disk in the RunPod registry, and 64 GB host RAM, eight CPUs, and a two-hour wall-time limit in the SLURM launcher. These are starting estimates. Required VRAM, disk usage, and runtime are not yet verified on hardware. Allow disk space for the model cache and locked dependencies. CPU-only machines can run the configuration plans and CPU regression tests.
+The current planning settings are 24 GB VRAM per GPU and 80 GB disk in the RunPod registry, and 64 GB host RAM, eight CPUs, and a two-hour wall-time limit in the SLURM launcher. These are planning estimates. The measured A40 runs do not establish minimum VRAM or disk requirements. Allow disk space for the model cache and locked dependencies. CPU-only machines can run the configuration plans and CPU regression tests. Set `ALLOW_CPU=1` to select the same configuration-only plan without passing `--plan`. Unset it before a GPU launch. GPU measurement requires two CUDA devices.
 
 ## Environment & Local Testing
 
-Run the setup from this lab directory using the committed lockfile. The lab's `.python-version` selects Python 3.12 in uv. The `src/` directory contains a scaffold stub. Launch the experiment through `train_zero3.py`. The project locks PyTorch (CUDA 12.8), DeepSpeed, Transformers, PEFT, bitsandbytes, and their dependencies.
+Run the setup from this lab directory using the committed lockfile. The lab's `.python-version` selects the Python 3.12 minor version used by the locked lab and the CPU runner. The `src/` directory contains an unused scaffold stub. The current entry point `measure_zero3.py` performs only the initialization diagnostic. The hardware-tested commit used `train_zero3.py`. The publication rename and annotations were validated offline. The project locks PyTorch (CUDA 12.8), DeepSpeed, Transformers, PEFT, bitsandbytes, and their dependencies.
 
 ```bash
 uv sync --locked
@@ -27,8 +112,8 @@ uv sync --locked
 Run both lightweight plans with Python 3.12. They read the local config and need no package installation, model download, or GPU allocation.
 
 ```bash
-python3 train_zero3.py --arm bf16 --plan
-python3 train_zero3.py --arm nf4 --plan
+python3 measure_zero3.py --arm bf16 --plan
+python3 measure_zero3.py --arm nf4 --plan
 ./run_deepspeed.sh bf16 --plan
 ./run_deepspeed.sh nf4 --plan
 ./run_deepspeed.sh bf16 --plan --model Qwen/Qwen3-0.6B
@@ -50,7 +135,7 @@ bash run_cpu_tests.sh
 
 ## Running it
 
-Before running either arm, record the Git commit, resolved Hugging Face checkpoint revision, hardware and driver, and whether the model and dependencies were already cached. The loader resolves the selected Hugging Face model ID. Resolve and cache one checkpoint revision for each model before the comparison, use that snapshot for both arms, and retain its revision with the results. Each rank report records the selected model ID. Dependency locking covers the Python environment. Match GPU type, rank topology, and launch conditions across arms.
+Before running either arm, record the Git commit, resolved Hugging Face checkpoint revision, hardware and driver, and whether the model and dependencies were already cached. Pre-cache the exact revisions in the reproducibility manifest in an isolated Hugging Face cache. Use offline mode for both arms and verify that the model ID resolves to the intended cached revision. The loader resolves a model ID and does not pass a revision to Transformers. Each rank report records the selected model ID. Dependency locking covers the Python environment. Match GPU type, rank topology, and launch conditions across arms.
 
 ### Direct Linux launch
 
@@ -66,13 +151,13 @@ From the lab directory, run one arm per launch:
 ./run_deepspeed.sh nf4 --model Qwen/Qwen3-0.6B
 ```
 
-The launcher defaults to the BF16 arm. It and `train_zero3.py` accept one `--model MODEL` argument, with choices `Qwen/Qwen3-4B` and `Qwen/Qwen3-0.6B`. Invoke `--plan` directly on the CPU or login node. It exits before GPU checks and model loading.
+The launcher defaults to the BF16 arm. It and `measure_zero3.py` accept one `--model MODEL` argument, with choices `Qwen/Qwen3-4B` and `Qwen/Qwen3-0.6B`. Invoke `--plan` directly on the CPU or login node. It exits before GPU checks and model loading.
 
-Run the 0.6B BF16 control first. After engine initialization, check each rank for partitioned base tensors, zero tensors classified as missing a DeepSpeed shard, and backing shard capacity consistent with the partition world size after accounting for padding. If the control fails, stop and diagnose the harness before paying for NF4 or 4B. If the control passes, run 0.6B NF4 against the same revision and assess whether partitioning differs. Report matching partitioning as evidence against the hypothesis for that checkpoint. A 0.6B result qualifies the harness on the smaller checkpoint. The Qwen3-4B question requires both arms on Qwen3-4B.
+Run the 0.6B BF16 control first. After engine initialization, check each rank for partitioned base tensors, zero tensors classified as missing a DeepSpeed shard, and backing shard capacity consistent with the partition world size after accounting for padding. If the control fails, stop and diagnose the harness before attempting the NF4 or 4B runs. If the control passes, run 0.6B NF4 against the same revision and assess whether partitioning differs. Report matching partitioning as evidence against the hypothesis for that checkpoint. A 0.6B result qualifies the harness on the smaller checkpoint. The Qwen3-4B question requires both arms on Qwen3-4B.
 
 ### CoreWeave SLURM
 
-Run `uv sync --locked` on the login node, and make the model cache accessible to compute nodes before allocating GPUs if they lack outbound access. From this lab directory, submit one arm at a time. Choose a site-approved partition and wall-time budget suitable for initialization.
+Run `uv sync --locked` on the login node. Set `HF_HOME` to site-approved shared scratch so the same model cache is available on compute nodes. From this lab directory, submit one arm at a time. Choose a site-approved partition and wall-time limit suitable for initialization.
 
 ```bash
 sbatch run_deepspeed.sh bf16
@@ -88,18 +173,20 @@ Errors go to `zero3_<job-id>.err`. An expired or canceled job is incomplete. The
 
 ### RunPod
 
-From the repository root, configure `RUNPOD_API_KEY` in your shell and use the project helper to inspect the resource estimates. The registered automated run selects BF16. Before using automated provisioning, integrate the upstream RunPod API migration in PR #128 and verify the bootstrap and collector against the resulting branch. The following paid dry-run command uses the fork branch and automatically terminates the pod. Its 300-second launch timeout excludes setup. If initialization times out, the helper reports a failed run.
+The Stage A–C evidence comes from manual launches on two-GPU RunPod instances. Two GPUs are required to distinguish a one-half shard from a full local payload. Run both arms directly at the verified revision, retain the per-rank JSONs and launcher logs, and copy the evidence off the pod before terminating it.
+
+The tested commit already includes the [RunPod API migration in PR #128](https://github.com/yiqiao-yin/deepspeed-course/pull/128). The following automated template selects BF16. Provisioning, artifact collection, and termination via this template were not exercised for this lab. Review the recommendation before launching. The 300-second dry-run cap bounds the launch and excludes setup. The `run` helper derives the persistent volume from the 80 GB registry estimate. Container disk is a separate allocation. The explicit 1,800-second collector wait includes setup and can be raised with `--wait-seconds` if the download and installation need more time.
 
 ```bash
 uv run runpod/runpod_ctl.py recommend 03_llms/14_zero3_quantized
 uv run runpod/runpod_ctl.py run 03_llms/14_zero3_quantized \
   --repo https://github.com/hallleedustin-alt/deepspeed-course \
   --branch feature/zero3-quantization \
-  --dry-run --collect --wait --terminate --yes
+  --dry-run --collect --wait --terminate --yes --wait-seconds 1800
 uv run runpod/runpod_ctl.py pods
 ```
 
-The automated collector saves complete BF16 measurements under `runpod/results/<topic>/03_llms/14_zero3_quantized/results/runpod-<id>/<run-id>/`. It checks that the expected rank reports match the manifest and saves the manifest only once all reports have been retrieved. For both arms on RunPod, use a two-GPU pod with terminal access, check out the same research revision, run the two direct commands under an explicit wall-clock budget, and copy the complete run directories and logs off the pod before terminating it. Terminate the pod even if a run fails and verify shutdown with `uv run runpod/runpod_ctl.py pods`.
+Set `RUNPOD_API_KEY` locally and confirm the branch resolves to the intended revision before launching. Verify shutdown in the RunPod console or with the final `pods` command, including after a failed run. The offline collector tests check that rank files match the manifest and that the collector writes the manifest only after retrieving both reports. The automated collector sends logs and rank reports through the repository’s public notification service. Use private transfer when these files contain infrastructure details that require restricted access.
 
 ### Reading the results
 
@@ -107,4 +194,8 @@ Each launcher invocation writes a unique `results/<arm>/<run-id>/` directory. A 
 
 Treat a nonzero exit, timeout, missing manifest, or missing or mismatched rank report as unsuccessful or incomplete. Verify that the manifest and rank reports agree on run ID, arm, and world size. The manifest records collection completion. It does not establish replication, cross-rank agreement, or scientific validity. Retain logs and any partial output with its failure status.
 
-**GPU validation is pending.** Confirm that both arms load and initialize on two GPUs, that frozen base weights and trainable adapters are identifiable, and that rank-level metadata for matching tensors supports the same interpretation across ranks. Preserve null and inconclusive comparisons, including cases where metadata is missing.
+The Stage A launcher emitted this completion line. The excerpt omits the pod-local directory prefix.
+
+```text
+All rank measurements saved in …/runs/bf16-88vk6z4g
+```

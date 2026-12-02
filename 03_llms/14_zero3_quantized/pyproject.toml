@@ -1,9 +1,10 @@
 # =============================================================================
-# 03_llms/13_qlora as a self-contained uv project.
+# The ZeRO-3 initialization diagnostic is a self-contained uv project.
 #
-#     cd 03_llms/13_qlora
-#     uv sync                    # creates .venv, installs the LOCKED versions
-#     uv run deepspeed --num_gpus=1 train_qlora.py
+#     cd 03_llms/14_zero3_quantized
+#     uv sync --locked
+#     ./run_deepspeed.sh bf16 --plan
+#     ./run_deepspeed.sh bf16    # requires two GPUs
 #
 # The committed uv.lock is required (CONTRIBUTING.md section 4): it is what
 # makes every reader install the same versions. Without it `uv pip install`
@@ -23,7 +24,6 @@
 name = "deepspeed-course-03-llms-14-zero3-quantized"
 version = "0.1.0"
 description = "DeepSpeed ZeRO-3 parameter partitioning with and without quantization"
-# README.md will be added as part of the lab documentation.
 requires-python = ">=3.10"
 
 dependencies = [
@@ -36,9 +36,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Weights & Biases is optional and is not used by this training script.
-# Readers may add their own experiment tracking if desired.
-# The LoRA vs QLoRA comparison runs without W&B.
+# The initialization diagnostic runs without Weights & Biases.
 tracking = ["wandb>=0.16"]
 
 [tool.uv]

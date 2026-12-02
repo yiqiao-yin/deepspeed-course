@@ -66,16 +66,16 @@ ARM="${ARM:-bf16}"
 
 # SLURM may run a spooled copy of this script. Submit from the lab directory.
 cd "${SLURM_SUBMIT_DIR:-$(dirname "${BASH_SOURCE[0]}")}"
-if [[ ! -f train_zero3.py ]]; then
-    echo "Launch from the ZeRO-3 lab directory containing train_zero3.py." >&2
+if [[ ! -f measure_zero3.py ]]; then
+    echo "Launch from the ZeRO-3 lab directory containing measure_zero3.py." >&2
     exit 2
 fi
 
 run_plan() {
-    python3 train_zero3.py --arm "$ARM" --plan "$@"
+    python3 measure_zero3.py --arm "$ARM" --plan "$@"
 }
 
-if [[ "$PLAN" == true ]]; then
+if [[ "$PLAN" == true || "${ALLOW_CPU:-0}" == 1 ]]; then
     run_plan "${MODEL_ARGS[@]}"
     exit 0
 fi
@@ -99,7 +99,7 @@ echo "=========================================="
 
 nvidia-smi
 
-uv run --locked deepspeed --num_gpus="${NUM_GPUS}" train_zero3.py \
+uv run --locked deepspeed --num_gpus="${NUM_GPUS}" measure_zero3.py \
     --arm "${ARM}" "${MODEL_ARGS[@]}" \
     --output-dir "results/${ARM}"
 

@@ -12,10 +12,10 @@ import torch
 
 from transformers import PreTrainedModel
 
-from train_zero3 import CONTROL_MODEL_ID, MODEL_ID, load_config, load_model
+from measure_zero3 import CONTROL_MODEL_ID, MODEL_ID, load_config, load_model
 
 
-def test_zero3_quantization_guard():
+def test_zero3_quantization_guard() -> None:
     """Verify that quantization affects the ZeRO-3 initialization path."""
 
     source = inspect.getsource(PreTrainedModel.get_init_context)
@@ -36,7 +36,7 @@ def test_zero3_quantization_guard():
 
 @pytest.mark.parametrize("arm", ["bf16", "nf4"])
 @pytest.mark.parametrize("model_id", [None, CONTROL_MODEL_ID])
-def test_model_loader_uses_selected_checkpoint_and_rank_device(arm, model_id):
+def test_model_loader_uses_selected_checkpoint_and_rank_device(arm: str, model_id: str | None) -> None:
     config = load_config(arm)
     model = SimpleNamespace(config=SimpleNamespace(use_cache=True))
     calls = Mock()

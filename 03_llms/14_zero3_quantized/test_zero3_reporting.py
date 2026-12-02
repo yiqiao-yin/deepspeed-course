@@ -1,5 +1,6 @@
 """CPU-only tests for run isolation and measurement stage reporting."""
 
+from pathlib import Path
 import json
 import sys
 from types import SimpleNamespace
@@ -8,10 +9,10 @@ from unittest.mock import Mock
 import pytest
 import torch
 
-import train_zero3 as experiment
+import measure_zero3 as experiment
 
 
-def test_rank_reporting(tmp_path):
+def test_rank_reporting(tmp_path: Path) -> None:
     # Both legacy flat files and completed, isolated runs must be ignored.
     (tmp_path / "bf16_rank1.json").write_text("{}", encoding="utf-8")
     old_run = experiment.create_run_directory(tmp_path, "bf16")
@@ -37,7 +38,7 @@ def test_rank_reporting(tmp_path):
     }
 
 
-def test_failed_serialization_does_not_publish_rank_report(tmp_path):
+def test_failed_serialization_does_not_publish_rank_report(tmp_path: Path) -> None:
     run_dir = experiment.create_run_directory(tmp_path, "nf4")
     with pytest.raises(TypeError):
         experiment.save_rank_results({"arm": "nf4", "rank": 0, "invalid": object()}, run_dir)
@@ -46,7 +47,7 @@ def test_failed_serialization_does_not_publish_rank_report(tmp_path):
 
 
 @pytest.mark.parametrize("failure", [None, "engine", "barrier"])
-def test_measurement_stages(monkeypatch, tmp_path, failure):
+def test_measurement_stages(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, failure: str | None) -> None:
     config = experiment.load_config("nf4")
     loaded = torch.nn.Linear(1, 2, bias=False)
     with_lora = torch.nn.Linear(1, 3, bias=False)
@@ -64,7 +65,7 @@ def test_measurement_stages(monkeypatch, tmp_path, failure):
 
     # Supply rank 1's report only once rank 0 reaches the collective.
     if not failure:
-        def peer_finishes():
+        def peer_finishes() -> None:
             run_dir, = tmp_path.iterdir()
             experiment.save_rank_results({"arm": "nf4", "rank": 1}, run_dir)
         distributed.barrier.side_effect = peer_finishes
@@ -116,8 +117,8 @@ def test_measurement_stages(monkeypatch, tmp_path, failure):
     ([], experiment.MODEL_ID),
     (["--model", experiment.CONTROL_MODEL_ID], experiment.CONTROL_MODEL_ID),
 ])
-def test_entry_point_passes_selected_model(monkeypatch, arm, model_args, model_id):
-    monkeypatch.setattr(sys, "argv", ["train_zero3.py", "--arm", arm, *model_args])
+def test_entry_point_passes_selected_model(monkeypatch: pytest.MonkeyPatch, arm: str, model_args: list[str], model_id: str) -> None:
+    monkeypatch.setattr(sys, "argv", ["measure_zero3.py", "--arm", arm, *model_args])
     measure = Mock()
     monkeypatch.setattr(experiment, "measure_model_loading", measure)
 

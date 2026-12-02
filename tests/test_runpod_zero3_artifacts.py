@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-from types import SimpleNamespace
+from argparse import Namespace
+from urllib.request import Request
 from unittest.mock import Mock
 
 import pytest
@@ -19,10 +20,10 @@ ctl = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ctl)
 
 sys.path.insert(0, str(ROOT / ctl.ZERO3_EXAMPLE))
-from train_zero3 import create_run_directory, mark_measurements_complete, save_rank_results
+from measure_zero3 import create_run_directory, mark_measurements_complete, save_rank_results
 
 
-def completed_run(root, arm="bf16"):
+def completed_run(root: Path, arm: str="bf16") -> Path:
     run = create_run_directory(root, arm)
     for rank in range(2):
         save_rank_results({
@@ -32,7 +33,7 @@ def completed_run(root, arm="bf16"):
     return run
 
 
-def test_upload_selects_fresh_run_and_sends_manifest_last(tmp_path, monkeypatch):
+def test_upload_selects_fresh_run_and_sends_manifest_last(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     root = tmp_path / "results"
     old = completed_run(root / "runpod-old")
@@ -52,7 +53,7 @@ def test_upload_selects_fresh_run_and_sends_manifest_last(tmp_path, monkeypatch)
 
 
 @pytest.mark.parametrize("problem", ["missing", "mismatch", "incomplete", "ambiguous"])
-def test_invalid_run_uploads_nothing(tmp_path, monkeypatch, problem):
+def test_invalid_run_uploads_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, problem: str) -> None:
     run = completed_run(tmp_path)
     rank = run / "bf16_rank1.json"
     if problem == "missing":
@@ -71,7 +72,7 @@ def test_invalid_run_uploads_nothing(tmp_path, monkeypatch, problem):
     upload.assert_not_called()
 
 
-def test_upload_failure_stops_before_publishing_manifest(tmp_path, monkeypatch):
+def test_upload_failure_stops_before_publishing_manifest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     completed_run(tmp_path)
     upload = Mock(side_effect=[None, subprocess.CalledProcessError(22, "curl")])
     monkeypatch.setattr(ctl.subprocess, "run", upload)
@@ -82,7 +83,7 @@ def test_upload_failure_stops_before_publishing_manifest(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("problem", [None, "download failure", "missing attachment", "failed launch"])
-def test_receiver_requires_success_and_current_rank_downloads(tmp_path, monkeypatch, problem):
+def test_receiver_requires_success_and_current_rank_downloads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, problem: str | None) -> None:
     monkeypatch.setattr(ctl, "__file__", str(tmp_path / "runpod_ctl.py"))
     run = completed_run(tmp_path / "source")
     prefix = Path(ctl.ZERO3_EXAMPLE) / "results" / "runpod-fixture" / run.name
@@ -106,19 +107,19 @@ def test_receiver_requires_success_and_current_rank_downloads(tmp_path, monkeypa
     messages.append({"event": "message", "id": "done", "message": f"[6/6] DONE ZeRO-3 rc={status}"})
     responses[f"{ctl.NTFY}/fixture/json?poll=1"] = "\n".join(map(json.dumps, messages)).encode()
 
-    def open_response(request, timeout):
+    def open_response(request: Request, timeout: float) -> io.BytesIO:
         if request.full_url not in responses:
             raise OSError("synthetic download failure")
         return io.BytesIO(responses[request.full_url])
 
     monkeypatch.setattr(ctl.urllib.request, "urlopen", open_response)
-    args = SimpleNamespace(topic="fixture", wait=True, wait_seconds=0, interval=0, terminate=False)
+    args = Namespace(topic="fixture", wait=True, wait_seconds=0, interval=0, terminate=False)
     assert ctl.cmd_fetch(args) == (0 if problem is None else 1)
     manifest = tmp_path / "results" / "fixture" / prefix / "measurements_complete.json"
     assert manifest.exists() is (problem is None)
 
 
-def test_bootstrap_isolates_artifacts_and_preserves_failed_launch_status():
+def test_bootstrap_isolates_artifacts_and_preserves_failed_launch_status() -> None:
     command = ctl.bootstrap(ctl.ZERO3_EXAMPLE, ctl.EXAMPLES[ctl.ZERO3_EXAMPLE],
                             "main", topic="fixture", dry_run=True)
     subprocess.run(["bash", "-n"], input=command, text=True, check=True)

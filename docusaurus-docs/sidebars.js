@@ -65,6 +65,7 @@ const sidebars = {
             'tutorials/llms/beyond-grpo',
             'tutorials/llms/gpt-oss-finetuning',
             'tutorials/llms/qlora-memory',
+            'tutorials/llms/zero3-nf4-partitioning',
             'tutorials/llms/multi-agent',
             'tutorials/llms/prefill-decode-scheduling',
           ],

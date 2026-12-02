@@ -1,25 +1,26 @@
 """CPU-only tests for ZeRO-3 parameter measurements."""
 
+from collections.abc import Iterator
 import json
 from types import SimpleNamespace
 
 import pytest
 import torch
 
-from train_zero3 import parameter_stats
+from measure_zero3 import parameter_stats
 
 
 class FakeModel:
     """Minimal model exposing named parameters."""
 
-    def __init__(self, weight):
+    def __init__(self, weight: torch.nn.Parameter) -> None:
         self.weight = weight
 
-    def named_parameters(self):
+    def named_parameters(self) -> Iterator[tuple[str, torch.nn.Parameter]]:
         yield "base.weight", self.weight
 
 
-def test_unpartitioned():
+def test_unpartitioned() -> None:
     weight = torch.nn.Parameter(torch.zeros(100))
     stats = parameter_stats(FakeModel(weight))
     row, = stats["parameter_details"]
@@ -31,15 +32,15 @@ def test_unpartitioned():
     assert row["partition_state"] == "unmanaged_parameter"
 
 
-def test_empty_view():
+def test_empty_view() -> None:
     _check_view_and_shard(0, "NOT_AVAILABLE")
 
 
-def test_gathered_view():
+def test_gathered_view() -> None:
     _check_view_and_shard(99, "AVAILABLE")
 
 
-def _check_view_and_shard(view_size, status):
+def _check_view_and_shard(view_size: int, status: str) -> None:
     weight = torch.nn.Parameter(torch.zeros(view_size))
     weight.ds_id = 1
     weight.ds_status = status
@@ -67,7 +68,7 @@ def _check_view_and_shard(view_size, status):
     assert row["partition_state"] == "locally_partitioned"
 
 
-def test_missing_shard():
+def test_missing_shard() -> None:
     weight = torch.nn.Parameter(torch.zeros(0))
     weight.ds_id = 1
     weight.ds_numel = 100
@@ -84,19 +85,19 @@ def test_missing_shard():
     assert row["partition_state"] == "missing_deepspeed_shard"
 
 
-def test_unmanaged_packed_nf4():
+def test_unmanaged_packed_nf4() -> None:
     _check_packed_nf4(None, "quantized_without_shard_metadata")
 
 
-def test_partitioned_packed_nf4():
+def test_partitioned_packed_nf4() -> None:
     _check_packed_nf4(25, "locally_partitioned")
 
 
-def test_full_size_packed_nf4():
+def test_full_size_packed_nf4() -> None:
     _check_packed_nf4(50, "full_size_deepspeed_managed")
 
 
-def _check_packed_nf4(partition_elements, expected_state):
+def _check_packed_nf4(partition_elements: int | None, expected_state: str) -> None:
     weight = torch.nn.Parameter(torch.zeros(50, dtype=torch.uint8), requires_grad=False)
     weight.quant_state = SimpleNamespace(
         shape=torch.Size([10, 10]), quant_type="nf4", blocksize=64, nested=True,
@@ -125,7 +126,7 @@ def _check_packed_nf4(partition_elements, expected_state):
     assert json.loads(json.dumps(row)) == row
 
 
-def test_packed_deepspeed_shard_uses_partition_capacity():
+def test_packed_deepspeed_shard_uses_partition_capacity() -> None:
     weight = torch.nn.Parameter(torch.zeros(0))
     weight.ds_id = 1
     weight.ds_numel = 100
@@ -160,7 +161,7 @@ def test_packed_deepspeed_shard_uses_partition_capacity():
         (0, 1, 0, None, "unexpected_deepspeed_size"),
     ],
 )
-def test_zero_shard_capacity(size, aligned, capacity, group_size, expected):
+def test_zero_shard_capacity(size: int, aligned: int | None, capacity: int | None, group_size: int | None, expected: str) -> None:
     weight = torch.nn.Parameter(torch.zeros(size))
     weight.ds_id = 1
     weight.ds_numel = size
@@ -174,7 +175,7 @@ def test_zero_shard_capacity(size, aligned, capacity, group_size, expected):
 
 
 @pytest.mark.parametrize("managed", [False, True])
-def test_nf4_missing_logical_shape(managed):
+def test_nf4_missing_logical_shape(managed: bool) -> None:
     class Params4bit(torch.nn.Parameter):
         pass
 
@@ -218,7 +219,7 @@ def test_nf4_missing_logical_shape(managed):
     )
 
 
-def test_nf4_recovers_shape_from_shard_with_partial_parameter_metadata():
+def test_nf4_recovers_shape_from_shard_with_partial_parameter_metadata() -> None:
     weight = torch.nn.Parameter(torch.zeros(0), requires_grad=False)
     weight.ds_id = 1
     weight.ds_numel = 13
