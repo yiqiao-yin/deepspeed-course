@@ -203,6 +203,36 @@ def main() -> int:
             f"both worlds show a positive lift ({v1['lift_over_floor']:+.2f} "
             f"and {v2['lift_over_floor']:+.2f}), so lift alone proves nothing")
 
+    # ---- 4b. the float boundary that flipped a published verdict --------
+    # The first real run had A = 24/60 and B = 30/60: a lift of EXACTLY 10
+    # points, which clause 1 requires. In binary floating point
+    # 0.5 - 0.4 == 0.09999999999999998, so the run printed FAILS while both
+    # clauses passed. The experiment was fine; the comparison was not, and
+    # it failed silently with a tidy table.
+    class _Fake:
+        def __init__(self, solved, total):
+            self.solved, self.total = solved, total
+
+        @property
+        def solve_rate(self):
+            return self.solved / self.total
+
+    boundary = falsifier(_Fake(24, 60), _Fake(30, 60), _Fake(26, 60))
+    r.check(boundary["clause_1_lift_at_least_10pts"],
+            "a lift of exactly 10 points satisfies the >= 10 clause "
+            "(0.5 - 0.4 is 0.09999999999999998 in binary)",
+            "A threshold on a difference of ratios must tolerate "
+            "representation, or the verdict is decided by float layout.")
+    r.check(boundary["verdict"] == "HOLDS",
+            "the exactly-10-point case reads HOLDS, as the numbers say")
+
+    # The tolerance must not swallow a real shortfall.
+    short = falsifier(_Fake(24, 60), _Fake(29, 60), _Fake(26, 60))
+    r.check(not short["clause_1_lift_at_least_10pts"],
+            f"a genuine 8.3-point lift still FAILS clause 1 "
+            f"({short['lift_over_floor']:+.3f})",
+            "If this passes, the epsilon is masking real differences.")
+
     # ---- 5. a degenerate harness must not pass --------------------------
     # N=1 best-of-N is single-shot wearing a harness's name.
     g3 = stub(tasks, p_greedy=0.3, p_sampled=0.3, seed=4)

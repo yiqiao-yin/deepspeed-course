@@ -160,6 +160,15 @@ def build_generator(model_id: str, args):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
+    # Seed the sampler. The task set was already reproducible via its own
+    # seed, but GENERATION was not -- so two runs of "the same" experiment
+    # differed by however the RNG happened to fall, and a reader could not
+    # reproduce a published arm. Seeding here costs nothing and makes the
+    # whole run a function of (--seed, model, tasks).
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+
     tok = AutoTokenizer.from_pretrained(model_id)
     model = AutoModelForCausalLM.from_pretrained(
         model_id, dtype=torch.bfloat16,

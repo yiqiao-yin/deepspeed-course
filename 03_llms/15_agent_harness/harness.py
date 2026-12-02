@@ -199,8 +199,23 @@ def falsifier(a: ArmResult, b: ArmResult, c: ArmResult) -> dict:
     from_sampling = c.solve_rate - a.solve_rate
     from_verifying = b.solve_rate - c.solve_rate
 
-    beats_floor = lift >= 0.10
-    verifier_earns_half = from_verifying >= 0.5 * lift if lift > 0 else False
+    # EPS, because the first real run printed the wrong verdict.
+    #
+    # Arm A solved 24/60 and arm B 30/60 -- a lift of exactly 10 points,
+    # which clause 1 requires. In binary floating point 0.5 - 0.4 is
+    # 0.09999999999999998, so `lift >= 0.10` was False and the run
+    # published FAILS when both clauses in fact passed.
+    #
+    # Nothing about the experiment was wrong; the comparison was. A
+    # threshold applied to a difference of ratios sits on a representable
+    # boundary at exactly the values a 60-task set produces, and the
+    # failure is silent -- it prints a clean table with a flipped
+    # conclusion. Solve rates are rationals with small denominators, so a
+    # nanoscale tolerance cannot mask a real difference while it does
+    # remove the artefact.
+    EPS = 1e-9
+    beats_floor = lift >= 0.10 - EPS
+    verifier_earns_half = (from_verifying >= 0.5 * lift - EPS) if lift > EPS else False
 
     return {
         "lift_over_floor": lift,
