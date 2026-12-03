@@ -240,7 +240,14 @@ EXAMPLES = {
     "03_llms/15_agent_harness": dict(min_vram=24, gpus=1, disk=60,
                             script="run_experiment.py",
                             launcher="python",
-                            args="--max-tasks 60 --n-samples 8 --difficulty 3",
+                            # 240, not 60. Three runs at 60 put arm B at
+                            # 45.0%, 46.7% and 50.0% and the verdict flipped
+                            # with the spread -- 60 tasks cannot resolve the
+                            # 5-10 point effect being measured. The power
+                            # arithmetic wants ~384 unpaired; the paired
+                            # McNemar needs fewer, and 240 is the point where
+                            # the extra GPU time stops buying resolution.
+                            args="--max-tasks 240 --n-samples 8 --difficulty 3",
                             note="launcher=python: this is INFERENCE. Four arms "
                                  "generate samples from a frozen model -- no "
                                  "optimizer, no gradients, no model state to "
