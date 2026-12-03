@@ -789,6 +789,26 @@ def bootstrap(example: str, spec: dict, branch: str,
     launch = (f"uv run python {spec['script']}" if spec.get("launcher") == "python"
               else f"uv run deepspeed --num_gpus={spec['gpus']} {spec['script']}")
 
+    # THE ARGS ARE PART OF THE COMMAND, and this line was missing.
+    #
+    # 23 examples set `args=` in EXAMPLES and bootstrap() never read it, so
+    # every pod ran the bare script and silently used whatever defaults the
+    # script happened to carry. It was invisible because a bare run still
+    # succeeds: `02_intermediate/05_rl_trading` dropped
+    # "--method grpo --iters 120", `03_llms/12_prefill_decode` dropped
+    # "--calibrate --demo --repeats 7", and both exited 0 having measured
+    # something nobody asked for.
+    #
+    # Found when 03_llms/15_agent_harness was registered for 240 tasks and
+    # the pod returned a 60-task run -- numbers byte-identical to an earlier
+    # 60-task run, which is the only reason it was noticed at all rather
+    # than being read as the 240-task result.
+    #
+    # Same class as the OCR lab that OOMed because its manifest omitted
+    # --use-lora: a lab is its COMMAND, not just its code.
+    if spec.get("args"):
+        launch = f"{launch} {spec['args']}"
+
     # A dry run proves the pod can reach the code and the stack imports, without
     # paying for a full training job. It still executes the real launcher, but
     # under a timeout, so a genuine crash is still caught.
