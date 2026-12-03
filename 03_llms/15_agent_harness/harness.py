@@ -225,3 +225,47 @@ def falsifier(a: ArmResult, b: ArmResult, c: ArmResult) -> dict:
         "clause_2_verification_at_least_half": verifier_earns_half,
         "verdict": "HOLDS" if (beats_floor and verifier_earns_half) else "FAILS",
     }
+
+
+def mcnemar(a: ArmResult, b: ArmResult) -> dict:
+    """
+    Paired comparison of two arms run on the SAME tasks.
+
+    Comparing two solve rates as if they were independent samples throws
+    away the pairing and badly underpowers the test: most tasks are solved
+    by both arms or by neither, and those carry no information about which
+    is better. What matters is the DISCORDANT pairs -- tasks one arm got
+    and the other missed.
+
+    This lab needed it because at 60 tasks the headline moved 45.0%, 46.7%
+    and 50.0% across three runs and the pre-registered verdict flipped with
+    it. An unpaired reading of those numbers says "inconclusive"; the
+    paired one says exactly how many tasks actually changed hands.
+
+    Returns the 2x2 counts and an exact two-sided binomial p-value over the
+    discordant cells (no chi-square approximation -- the counts here are
+    small enough that it would be the wrong tool).
+    """
+    from math import comb
+
+    by_id_a = {row["task_id"]: row["ok"] for row in a.per_task}
+    by_id_b = {row["task_id"]: row["ok"] for row in b.per_task}
+    shared = [t for t in by_id_a if t in by_id_b]
+
+    both = sum(1 for t in shared if by_id_a[t] and by_id_b[t])
+    neither = sum(1 for t in shared if not by_id_a[t] and not by_id_b[t])
+    only_a = sum(1 for t in shared if by_id_a[t] and not by_id_b[t])
+    only_b = sum(1 for t in shared if by_id_b[t] and not by_id_a[t])
+
+    n = only_a + only_b
+    if n == 0:
+        p = 1.0
+    else:
+        k = min(only_a, only_b)
+        tail = sum(comb(n, i) for i in range(k + 1)) / (2 ** n)
+        p = min(1.0, 2 * tail)
+
+    return {"both": both, "neither": neither,
+            f"only_{a.arm}": only_a, f"only_{b.arm}": only_b,
+            "discordant": n, "p_value": p,
+            "informative_tasks": n, "uninformative_tasks": both + neither}

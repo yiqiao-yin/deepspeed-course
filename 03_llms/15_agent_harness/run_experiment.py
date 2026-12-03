@@ -229,7 +229,8 @@ def main() -> None:
     require_gpu()
 
     import torch
-    from harness import falsifier, run_best_of_n, run_random_of_n, run_single
+    from harness import (falsifier, mcnemar, run_best_of_n,
+                         run_random_of_n, run_single)
     from tasks import generate_set
 
     tasks = generate_set(args.max_tasks, seed=args.seed,
@@ -289,6 +290,24 @@ def main() -> None:
     print(f"    clause 1 (>= 10 pts)         {v['clause_1_lift_at_least_10pts']}")
     print(f"    clause 2 (verif >= half)     {v['clause_2_verification_at_least_half']}")
     print(f"\n    VERDICT: {v['verdict']}\n")
+
+    # ---- paired comparison ----------------------------------------------
+    # Arms run on the SAME tasks, so an unpaired reading of two solve rates
+    # discards the pairing and underpowers the comparison badly: tasks
+    # solved by both arms, or by neither, say nothing about which is
+    # better. Only the discordant pairs carry information.
+    print("  PAIRED COMPARISON (McNemar, exact)\n")
+    for lo, hi, what in (("A", "B", "does the harness beat the floor?"),
+                         ("C", "B", "does VERIFICATION beat random choice?"),
+                         ("B", "D", "does the harness reach the big model?")):
+        m = mcnemar(results[lo], results[hi])
+        print(f"    {lo} vs {hi}  -- {what}")
+        print(f"      only {lo}: {m['only_' + lo]:>3}   only {hi}: "
+              f"{m['only_' + hi]:>3}   discordant: {m['discordant']:>3}"
+              f"   p = {m['p_value']:.4f}")
+    print(f"\n    {mcnemar(results['A'], results['B'])['uninformative_tasks']}"
+          " of the tasks were solved by both arms or by neither, and")
+    print("    carry no information about which arm is better.\n")
 
     # ---- are the N samples independent? ---------------------------------
     # PRINTED, not merely stored. The first run of this lab wrote its
