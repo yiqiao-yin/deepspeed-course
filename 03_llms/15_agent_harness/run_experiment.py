@@ -47,7 +47,7 @@ N_SAMPLES = 8
 TEMPERATURE = 0.8
 TOP_P = 0.95
 MAX_NEW_TOKENS = 320
-N_TASKS = 60
+N_TASKS = 240          # 60 could not resolve the effect; see the README
 DIFFICULTY = 3
 SEED = 20261129
 
