@@ -124,6 +124,8 @@ def test_bootstrap_isolates_artifacts_and_preserves_failed_launch_status() -> No
                             "main", topic="fixture", dry_run=True)
     subprocess.run(["bash", "-n"], input=command, text=True, check=True)
     assert "mktemp -d results/runpod-XXXXXXXX" in command
+    assert command.count(" --arm bf16") == 1
+    assert command.count(' --output-dir "$output_root"') == 1
     assert ' --arm bf16 --output-dir "$output_root"' in command
     assert 'if [ "$rc" -eq 0 ]; then python3 -c' in command
     assert "|| rc=1" in command

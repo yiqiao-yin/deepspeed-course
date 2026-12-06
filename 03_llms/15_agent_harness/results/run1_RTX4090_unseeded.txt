@@ -1,0 +1,122 @@
+=== nvidia-smi ===
+Wed Dec  2 21:25:19 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 595.112.07             Driver Version: 595.112.07     CUDA Version: 13.2     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GeForce RTX 4090        On  |   00000000:00:07.0 Off |                    0 |
+|  0%   35C    P8             19W /  450W |       1MiB /  23028MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+=== versions ===
+python 3.11.11
+torch 2.8.0.dev20250319+cu128
+cuda True 1
+gpu NVIDIA GeForce RTX 4090
+deepspeed 0.20.2
+=== ds_report ===
+--------------------------------------------------
+DeepSpeed C++/CUDA extension op report
+--------------------------------------------------
+NOTE: Ops not installed will be just-in-time (JIT) compiled at
+      runtime if needed. Op compatibility means that your system
+      meet the required dependencies to JIT install the op.
+--------------------------------------------------
+JIT compiled ops requires ninja
+ninja .................. [92m[OKAY][0m
+--------------------------------------------------
+op name ................ installed .. compatible
+--------------------------------------------------
+fused_adam ............. [93m[NO][0m ....... [92m[OKAY][0m
+cpu_adam ............... [93m[NO][0m ....... [92m[OKAY][0m
+cpu_adagrad ............ [93m[NO][0m ....... [92m[OKAY][0m
+cpu_lion ............... [93m[NO][0m ....... [92m[OKAY][0m
+reflow_cpu_adam ........ [93m[NO][0m ....... [92m[OKAY][0m
+reflow_cpu_lion ........ [93m[NO][0m ....... [92m[OKAY][0m
+[93m [WARNING] [0m async_io requires the dev libaio .so object and headers but these were not found.
+[93m [WARNING] [0m async_io: please install the libaio-dev package with apt
+[93m [WARNING] [0m If libaio is already installed (perhaps from source), try setting the CFLAGS and LDFLAGS environment variables to where it can be found.
+async_io ............... [93m[NO][0m ....... [93m[NO][0m
+pin_memory ............. [93m[NO][0m ....... [92m[OKAY][0m
+custom_collective ...... [93m[NO][0m ....... [92m[OKAY][0m
+dc ..................... [93m[NO][0m ....... [92m[OKAY][0m
+[93m [WARNING] [0m Unable to locate CUTLASS. Install nvidia-cutlass, clone CUTLASS next to DeepSpeed, or set CUTLASS_PATH to the CUTLASS checkout.
+evoformer_attn ......... [93m[NO][0m ....... [93m[NO][0m
+fp_quantizer ........... [93m[NO][0m ....... [92m[OKAY][0m
+fused_glu .............. [93m[NO][0m ....... [92m[OKAY][0m
+fused_lamb ............. [93m[NO][0m ....... [92m[OKAY][0m
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+  60 generated tasks, difficulty 3, seed 20261129
+  N = 8 samples, temperature 0.8
+
+  loading Qwen/Qwen3-1.7B ...
+Fetching 2 files:   0%|          | 0/2 [00:00<?, ?it/s]Fetching 2 files:  50%|█████     | 1/2 [00:07<00:07,  7.66s/it]Fetching 2 files: 100%|██████████| 2/2 [00:10<00:00,  4.59s/it]Fetching 2 files: 100%|██████████| 2/2 [00:10<00:00,  5.05s/it]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:   1%|          | 2/311 [00:00<00:26, 11.51it/s]Loading weights:  26%|██▌       | 81/311 [00:00<00:00, 356.68it/s]Loading weights:  49%|████▉     | 153/311 [00:00<00:00, 497.24it/s]Loading weights:  72%|███████▏  | 225/311 [00:00<00:00, 575.09it/s]Loading weights:  96%|█████████▌| 298/311 [00:00<00:00, 625.49it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 521.80it/s]
+    arm A:  40.0%    5,029 tokens   172.4s
+    arm B:  50.0%   27,863 tokens   217.9s
+    arm C:  43.3%   44,648 tokens   233.4s
+  loading Qwen/Qwen3-8B ...
+Fetching 5 files:   0%|          | 0/5 [00:00<?, ?it/s]Fetching 5 files:  20%|██        | 1/5 [00:53<03:34, 53.62s/it]Fetching 5 files:  40%|████      | 2/5 [01:00<01:18, 26.22s/it]Fetching 5 files:  60%|██████    | 3/5 [01:01<00:29, 14.61s/it]Fetching 5 files:  80%|████████  | 4/5 [01:02<00:09,  9.13s/it]Fetching 5 files: 100%|██████████| 5/5 [01:02<00:00, 12.45s/it]
+Loading weights:   0%|          | 0/399 [00:00<?, ?it/s]Loading weights:   0%|          | 1/399 [00:00<01:09,  5.71it/s]Loading weights:   1%|          | 2/399 [00:00<01:09,  5.67it/s]Loading weights:   4%|▍         | 17/399 [00:00<00:07, 51.56it/s]Loading weights:  10%|▉         | 39/399 [00:00<00:03, 99.49it/s]Loading weights:  15%|█▌        | 61/399 [00:00<00:02, 131.24it/s]Loading weights:  20%|██        | 80/399 [00:00<00:02, 146.85it/s]Loading weights:  25%|██▍       | 98/399 [00:00<00:01, 155.83it/s]Loading weights:  29%|██▉       | 115/399 [00:00<00:01, 158.62it/s]Loading weights:  34%|███▍      | 137/399 [00:01<00:01, 173.63it/s]Loading weights:  40%|███▉      | 159/399 [00:01<00:01, 183.86it/s]Loading weights:  45%|████▌     | 181/399 [00:01<00:01, 191.01it/s]Loading weights:  51%|█████     | 203/399 [00:01<00:01, 193.43it/s]Loading weights:  56%|█████▋    | 225/399 [00:01<00:00, 194.42it/s]Loading weights:  62%|██████▏   | 247/399 [00:01<00:00, 195.35it/s]Loading weights:  67%|██████▋   | 269/399 [00:01<00:00, 199.20it/s]Loading weights:  73%|███████▎  | 291/399 [00:01<00:00, 198.33it/s]Loading weights:  78%|███████▊  | 313/399 [00:01<00:00, 198.36it/s]Loading weights:  84%|████████▍ | 335/399 [00:02<00:00, 199.53it/s]Loading weights:  89%|████████▉ | 357/399 [00:02<00:00, 199.10it/s]Loading weights:  95%|█████████▍| 379/399 [00:02<00:00, 200.90it/s]Loading weights: 100%|██████████| 399/399 [00:02<00:00, 167.70it/s]
+    arm D:  55.0%    4,579 tokens   202.0s
+
+  RESULTS
+
+  arm  what                                 solved    tokens  peak GB
+  A    Qwen/Qwen3-1.7B greedy               40.0%     5,029     3.81
+  B    best-of-8, oracle picks              50.0%    27,863     3.81
+  C    best-of-8, RANDOM picks              43.3%    44,648     3.81
+  D    Qwen/Qwen3-8B greedy                 55.0%     4,579    16.43
+
+  THE FALSIFIER, written before the run
+
+    HOLDS only if the harness beats the floor by >= 10 points
+    AND at least half that margin survives the control.
+
+    lift over floor      +0.100
+      from sampling      +0.033
+      from verification  +0.067
+    clause 1 (>= 10 pts)         False
+    clause 2 (verif >= half)     True
+
+    VERDICT: FAILS
+
+  ARE THE SAMPLES INDEPENDENT?
+
+    per-sample success (arm C)          43.3%
+    best-of-8 IF independent           98.9%
+    best-of-8 measured (arm B)         50.0%
+
+    how many of the 8 samples passed, per task:
+       0 passing   32 task(s)  #####################
+       1 passing    1 task(s)  #
+       2 passing    2 task(s)  #
+       3 passing    0 task(s)  
+       4 passing    2 task(s)  #
+       5 passing    2 task(s)  #
+       6 passing    0 task(s)  
+       7 passing    1 task(s)  #
+       8 passing   20 task(s)  #############
+
+    all-or-nothing tasks: 52/60 (87%)
+    Independent draws would spread across the middle; a
+    model repeating one mistake piles up at 0 and N.
+
+  Scaling Qwen/Qwen3-1.7B -> Qwen/Qwen3-8B is worth +15.0%.
+  The harness closes 67% of that gap, using 6.1x the output tokens
+  and 3.81 GB instead of 16.43 GB.
+
+  wrote results/harness_20261202T214423Z.json
+

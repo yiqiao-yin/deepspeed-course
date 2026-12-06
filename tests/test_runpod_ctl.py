@@ -485,6 +485,37 @@ def main() -> int:
     r.check(fork_syntax.returncode == 0,
             "fork's pod start command parses as Bash", fork_syntax.stderr)
 
+    # ---- 7f. the registered args must REACH the pod -----------------------
+    # bootstrap() built "uv run python <script>" and never read spec["args"],
+    # so 23 examples had a documented command that was silently dropped and
+    # the pod ran whatever defaults the script carried. Every such run still
+    # exited 0, which is why it survived: 02_intermediate/05_rl_trading lost
+    # "--method grpo --iters 120" and 03_llms/12_prefill_decode lost
+    # "--calibrate --demo --repeats 7", both reporting success having
+    # measured something nobody asked for.
+    #
+    # Caught only because 03_llms/15_agent_harness was registered for 240
+    # tasks and a pod returned 60 -- byte-identical to an earlier run, which
+    # is the sole reason it was not read as the 240-task result.
+    #
+    # Same class as the OCR lab that OOMed because its manifest omitted
+    # --use-lora: a lab is its COMMAND, not just its code.
+    incorrect = []
+    for name, spec_ in ctl.EXAMPLES.items():
+        want = spec_.get("args")
+        if not want:
+            continue
+        boot = ctl.bootstrap(name, spec_, "main", topic="t", dry_run=False)
+        launch = next((step for step in boot.split("; ")
+                       if step.endswith(") >> /workspace/run.log 2>&1")), "")
+        occurrences = launch.count(want)
+        if occurrences != 1:
+            incorrect.append((name, occurrences))
+    r.check(not incorrect,
+            f"every registered `args` reaches the pod launch command exactly once "
+            f"({sum(1 for s in ctl.EXAMPLES.values() if s.get('args'))} examples)",
+            f"unexpected argument counts: {incorrect[:6]}")
+
     return r.finish()
 
 

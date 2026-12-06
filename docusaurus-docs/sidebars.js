@@ -68,6 +68,7 @@ const sidebars = {
             'tutorials/llms/zero3-nf4-partitioning',
             'tutorials/llms/multi-agent',
             'tutorials/llms/prefill-decode-scheduling',
+            'tutorials/llms/agent-harness',
           ],
         },
         {

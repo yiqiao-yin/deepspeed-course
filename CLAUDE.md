@@ -531,7 +531,7 @@ the **lock**, not the pyproject.
 
 ### Which examples skip the `deepspeed` launcher
 
-**24 of 55**, and the number is no longer the interesting part. This section
+**25 of 56**, and the number is no longer the interesting part. This section
 used to list five by name and went stale the moment topics 7 and 8 landed —
 those two sections alone add sixteen. Do not "fix" any of them by adding
 DeepSpeed: using a distributed launcher where there is nothing to distribute
@@ -642,7 +642,7 @@ passed on all of them. Established patterns to copy:
 ### Running the tests
 
 ```bash
-./tests/run_all.sh                 # 61 suites in tests/ plus the ZeRO-3 lab suites, CPU-only
+./tests/run_all.sh                 # 62 suites in tests/ plus four ZeRO-3 lab suites, CPU-only
 uv run tests/test_ds_configs.py    # one suite
 
 # what CI actually runs — run_all.sh alone does not reproduce it
@@ -1144,7 +1144,7 @@ There are **two** CI workflows:
   **Never put `%%{init: ...}%%` or `layout: elk` inside a diagram.** It overrides
   the global config and drifts silently. `tests/test_docs_style.py` enforces the
   palette, the absence of inline overrides, label quoting, and that the config
-  still sets what CONTRIBUTING.md publishes — all 67 diagram pages conform.
+  still sets what CONTRIBUTING.md publishes — all 71 diagram pages conform.
 
 - **The site's own background is `#000000`**, not the dark blue of the Mermaid
   palette above — `custom.css` sets `--ifm-background-color: #000000` and dark

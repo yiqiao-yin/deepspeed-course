@@ -177,6 +177,9 @@ jobs:
       - name: "Riemann scaling: Z(t) matches mpmath, float32 reach runs out"
         run: uv run tests/test_riemann_scaling.py
 
+      - name: "Agent harness: the control separates verification from sampling"
+        run: uv run tests/test_agent_harness.py
+
       - name: "Obstacle hopper: physics is real, GAE limits hold"
         run: uv run tests/test_obstacle_hopper.py
 

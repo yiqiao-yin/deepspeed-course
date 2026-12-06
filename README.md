@@ -5,7 +5,7 @@
 
 ### 📖 **[Read the full course → yiqiao-yin.github.io/deepspeed-course](https://yiqiao-yin.github.io/deepspeed-course/)**
 
-The documentation site is the primary way to read this material: 75 pages with
+The documentation site is the primary way to read this material: 76 pages with
 the memory and communication arithmetic derived in full, ~200 cited papers, and
 diagrams. This README covers setup and cluster operations.
 
@@ -119,7 +119,7 @@ on a driver older than CUDA 13 it installs cleanly and then reports
 Each example folder's README has an **Environment & Local Testing** section with
 its exact dependencies, GPU requirement, and download size.
 
-**24 of the 55 examples deliberately skip the `deepspeed` launcher** — using a
+**25 of the 56 examples deliberately skip the `deepspeed` launcher** — using a
 distributed launcher where there is nothing to distribute is cargo cult. The
 test is whether ZeRO has anything to shard: it partitions optimizer state,
 gradients and parameters, and a lab with none of the three gains nothing.
@@ -153,13 +153,13 @@ repository therefore ships **logic tests** that exercise the code paths without 
 GPU or a model download:
 
 ```bash
-./tests/run_all.sh                  # 45 suites, no GPU and no downloads
+./tests/run_all.sh                  # 62 suites in tests/ plus four ZeRO-3 lab suites, CPU-only
 uv run tests/test_ds_configs.py     # a single suite
 ```
 
 | Suite | Guards against |
 |---|---|
-| `test_ds_configs.py` | Config errors across **all 14** `ds_config.json` files — batch-invariant mismatches, fp16/bf16 conflicts, stage-3 checkpoints that cannot reload |
+| `test_ds_configs.py` | Config errors across **43** configuration files — batch-invariant mismatches, fp16/bf16 conflicts, stage-3 checkpoints that cannot reload |
 | `test_stock_leakage.py` | Look-ahead bias from fitting a scaler before the train/test split |
 | `test_grpo_rewards.py` | A PPO value head under GRPO; surface-form and misaligned rewards |
 | `test_video_frames.py` | Frame "extraction" that returns one image repeated |
@@ -233,7 +233,8 @@ deepspeed-course/
 │   ├── 11_moe/                  # Mixture of Experts: routing, load balancing, expert parallelism
 │   ├── 12_prefill_decode/       # Serving: head-of-line blocking, and when chunking LOSES
 │   ├── 13_qlora/                # NF4 QLoRA vs bf16 LoRA: per-GPU memory under ZeRO-2
-│   └── 14_zero3_quantized/      # ZeRO-3 parameter partitioning: BF16 vs NF4 at engine initialization
+│   ├── 14_zero3_quantized/      # ZeRO-3 parameter partitioning: BF16 vs NF4 at engine initialization
+│   └── 15_agent_harness/       # A harness reaches a 4.7x bigger model — but only 1 attempt in 8 is new
 ├── 04_video_text/         # Video in, text out
 │   ├── 01_hf_baseline/          # Foundational LLaVA / seq2seq video trainers
 │   ├── 02_qwen25vl/             # Qwen2.5-VL — a model that can represent TIME
