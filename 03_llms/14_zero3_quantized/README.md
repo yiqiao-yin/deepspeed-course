@@ -95,6 +95,25 @@ Shard sizes and metadata establish the observed local payload partitioning. The 
 
 The 0.6B BF16 rank reports match across different GPU pairs after accounting for run ID and rank-assignment metadata. Both C1 BF16 result sets match after accounting for run ID. C1's first validator failed when it expected one run directory and found two. Its second validation covered both, but only one result set has a matching launcher log and timing record. Each NF4 arm has one run, so cross-rank agreement does not establish repeatability. Archived snapshot checks report the checkpoint revisions, while the launcher passes model IDs and the loader leaves the revision argument unset.
 
+## Future Research Directions
+
+This experiment establishes initialization-time parameter partitioning behavior under the tested two-GPU configurations. Additional experiments are necessary to determine whether these observations extend to broader distributed computing environments.
+
+| Research direction | What remains unverified |
+|---|---|
+| Multi-GPU scalability | Whether NF4 partitioning follows the expected shard-size relationship across four or more GPUs. |
+| Distributed training | Whether partitioning remains correct throughout forward passes, backward propagation, and optimizer updates. |
+| Numerical reconstruction | Whether distributed shards can reconstruct the original quantized weight payload without numerical discrepancies. |
+| Quantization-state partitioning | Whether auxiliary NF4 quantization metadata is distributed or replicated across ranks. |
+| Alternative quantization methods | Whether INT8 and other quantization formats exhibit similar initialization behavior. |
+| Model generalizability | Whether the findings extend beyond the tested Qwen3 checkpoints. |
+| Initialization memory profiling | Which specific operations contributed to the increased peak memory observed in the Qwen3-0.6B NF4 configuration. |
+| Experimental repeatability | Whether additional independent NF4 runs reproduce the observed partitioning and memory measurements. |
+| Software compatibility | Whether the observed behavior persists across different versions of DeepSpeed, Transformers, PEFT, and bitsandbytes. |
+| Training performance | Whether combining NF4 and ZeRO-3 affects throughput, convergence, computational overhead, or model quality. |
+
+These directions represent proposed experiments rather than established findings. The current results should not be generalized beyond the configurations and initialization stages examined.
+
 ## Hardware requirements
 
 Use Linux and two BF16-capable NVIDIA GPUs on one host, with a driver compatible with the locked CUDA 12.8 PyTorch build. Each rank needs its own visible device. Use a filesystem accessible to both ranks for results.
