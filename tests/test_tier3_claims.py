@@ -74,6 +74,7 @@ TIER3 = {
     "03_llms/03_ocr": "ranks five OCR models by accuracy and tokens",
     "03_llms/11_moe": "claims load balancing makes the model worse",
     "03_llms/12_prefill_decode": "ranks three scheduling policies",
+    "03_llms/15_agent_harness": "claims a harness substitutes for parameters, and measures how far",
     "03_llms/13_qlora": "claims NF4 QLoRA reduces peak allocated GPU memory versus bf16 LoRA",
     "04_video_text/05_video_eval": "claims compression costs temporal accuracy",
     "05_video_speech/04_omni_eval": "claims a model does or does not fuse",

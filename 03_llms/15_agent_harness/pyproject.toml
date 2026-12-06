@@ -1,0 +1,29 @@
+[project]
+name = "agent-harness"
+version = "0.1.0"
+description = "Does scaffolding substitute for parameters?"
+requires-python = ">=3.10"
+dependencies = [
+    "matplotlib>=3.7",
+    "torch>=2.0",
+    # Pinned, not floated. Every other lab locks 5.16.1 and
+# tests/test_config_kwargs.py validates library APIs against that
+# exact version -- a lab on a different one would be validated
+# against a version no learner runs.
+    "transformers==5.16.1",
+    "accelerate>=0.30",
+]
+
+[project.optional-dependencies]
+tracking = ["wandb>=0.16"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

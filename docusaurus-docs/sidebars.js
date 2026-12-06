@@ -67,6 +67,7 @@ const sidebars = {
             'tutorials/llms/qlora-memory',
             'tutorials/llms/multi-agent',
             'tutorials/llms/prefill-decode-scheduling',
+            'tutorials/llms/agent-harness',
           ],
         },
         {
