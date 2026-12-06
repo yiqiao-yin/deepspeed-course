@@ -26,9 +26,17 @@ Four arms over **one model family**, so size is the only thing that moves:
 | C — best-of-8, random | 45.0% | 186,688 | 3.9 GB |
 | D — 8B greedy | 58.3% | 18,408 | 16.4 GB |
 
-**A model 4.7× smaller, wrapped in a harness, is statistically
-indistinguishable from the bigger one** — 55.0% against 58.3%, McNemar
-p = 0.40 — at **a quarter of the memory** and **5.8× the output tokens**.
+**A model 4.7× smaller, wrapped in a harness, closes most of the gap** —
+55.0% against 58.3%, at **a quarter of the memory** and **5.8× the output
+tokens**.
+
+> **Read that carefully.** The paired test cannot separate B from D
+> (p = 0.40), and that is *absence of evidence, not evidence of
+> equality*. With 68 discordant pairs a real 3.3-point advantage for the
+> bigger model is entirely compatible with this data — the experiment
+> simply cannot resolve it. What IS established at p < 0.0001 is that
+> the harness beats its own floor and that verification, not sampling,
+> is what earned it.
 
 That is the trade, and it is a systems trade rather than a quality one:
 
@@ -163,7 +171,12 @@ different sampling strategy might.
 | 1 | 60 | 40.0% | 46.7% | 40.0% | 55.0% | FAILS |
 | 2 | 60 | 40.0% | **50.0%** | 43.3% | 55.0% | *(HOLDS, once the float bug was fixed)* |
 | 3 | 60 | 40.0% | **45.0%** | 43.3% | 55.0% | FAILS |
-| **4** | **240** | 46.7% | 55.0% | 45.0% | 58.3% | FAILS |
+| 4 | 240 | 46.7% | 55.0% | 45.0% | 58.3% | FAILS |
+| **5** | **240** | 46.7% | 55.0% | 45.0% | 58.3% | FAILS |
+
+Runs 4 and 5 are **byte-identical** — same seed, and transformers moved
+5.20.2 → 5.16.1 between them without changing a single number. Run 5 is
+the published one because it comes from the committed lock.
 
 Arm B moved five points across identical 60-task runs and **the verdict
 moved with it**. Arms A and D are greedy and returned the same number every

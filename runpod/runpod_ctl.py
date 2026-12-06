@@ -689,7 +689,16 @@ def _gql_str(value) -> str:
 
 def gpu_catalogue(key: str):
     """GPU types with pricing. Lives in GraphQL; the REST API has no equivalent."""
+    # securePrice and communityPrice are fetched SEPARATELY from lowestPrice.
+    #
+    # lowestPrice is the cheapest tier on offer, which is almost always
+    # COMMUNITY -- while `create` defaults to --cloud SECURE. Quoting the
+    # former while booking the latter understated an RTX 4090 as $0.34/hr
+    # when it bills $0.89/hr, in the very prompt that asks the user to
+    # confirm before "Billing starts immediately". 2.6x low, on the one
+    # number whose whole job is to inform that decision.
     query = ("query{ gpuTypes { id displayName memoryInGb secureCloud communityCloud "
+             "securePrice communityPrice "
              "lowestPrice(input:{gpuCount:1}){ uninterruptablePrice minimumBidPrice } } }")
     out = _request(GRAPHQL, key, "POST", {"query": query})
     types = (out.get("data") or {}).get("gpuTypes") or []
@@ -699,6 +708,8 @@ def gpu_catalogue(key: str):
         if price:
             rows.append(dict(id=g["id"], name=g["displayName"], vram=g["memoryInGb"],
                              price=price,
+                             secure_price=g.get("securePrice"),
+                             community_price=g.get("communityPrice"),
                              spot=(g.get("lowestPrice") or {}).get("minimumBidPrice"),
                              secure=g.get("secureCloud"), community=g.get("communityCloud")))
     rows.sort(key=lambda r: r["price"])
@@ -951,11 +962,22 @@ def _create_pod(args):
     if not match:
         sys.exit(f"Unknown GPU id {args.gpu!r}. List them with: gpus --min-vram 0")
 
-    hourly = match["price"] * args.count
+    # Price the cloud the pod will ACTUALLY be created in, not the cheapest
+    # tier on the menu. See gpu_catalogue(): quoting lowestPrice while
+    # booking SECURE understated a 4090 by 2.6x in the confirmation prompt.
+    tier_price = (match.get("secure_price") if args.cloud == "SECURE"
+                  else match.get("community_price")) or match["price"]
+    hourly = tier_price * args.count
     print(f"\n  GPU:   {match['name']}  ({match['vram']} GB) x{args.count}")
     print(f"  Image: {args.image}")
     print(f"  Disk:  {args.disk} GB")
+    print(f"  Cloud: {args.cloud}")
     print(f"  Cost:  ~${hourly:.2f}/hour  (${hourly * 24:.2f}/day if left running)")
+    other = (match.get("community_price") if args.cloud == "SECURE"
+             else match.get("secure_price"))
+    if other and abs(other - tier_price) > 0.01:
+        cheaper = "COMMUNITY" if args.cloud == "SECURE" else "SECURE"
+        print(f"         (--cloud {cheaper} would be ~${other:.2f}/hour)")
     if not args.yes:
         print("\n  Refusing to create without --yes. Billing starts immediately.")
         return None

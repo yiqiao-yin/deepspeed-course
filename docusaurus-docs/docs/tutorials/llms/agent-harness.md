@@ -97,8 +97,10 @@ Paired and exact, because arms run on the same tasks:
 | **verification** beats random choice | 26 vs 2 | **< 0.0001** |
 | harness reaches the big model | 30 vs 38 | 0.3961 |
 
-That last row is the headline: **a model 4.7× smaller is statistically
-indistinguishable from the big one**, at a quarter of the memory.
+That last row needs care. The test **cannot separate** B from D — which is
+*absence of evidence, not evidence of equality*. With 68 discordant pairs, a
+real 3.3-point edge for the bigger model fits this data fine; the experiment
+cannot resolve it. What IS established beyond doubt is the first two rows.
 
 220 of 240 tasks were solved by both arms or by neither and carry no
 information — which is why the paired test matters, and why earlier 60-task
