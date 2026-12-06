@@ -10,13 +10,13 @@
     {
       "rank": 0,
       "local_rank": 0,
-      "hostname": "research-node-1",
+      "hostname": "research-node-2",
       "cuda_visible_devices": "0,1"
     },
     {
       "rank": 1,
       "local_rank": 1,
-      "hostname": "research-node-1",
+      "hostname": "research-node-2",
       "cuda_visible_devices": "0,1"
     }
   ],

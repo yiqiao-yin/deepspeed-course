@@ -1,40 +1,27 @@
 # Public Evidence Redactions
 
-The original research archives remain unchanged and retain their
-original published SHA-256 checksums.
+## Setup logs
 
-Five public setup.log copies were modified solely to replace
-internal 10.x.x.x network addresses with:
+The public `setup.log` copies for stages A, B0, B1, C1, and C2 replace private
+IPv4 address strings in `10.0.0.0/8` with `[PRIVATE_IP_REDACTED]`. All other
+bytes in those five logs match the archived originals.
 
-[PRIVATE_IP_REDACTED]
+## Rank reports
 
-The affected stages are A, B0, B1, C1, and C2.
+The twelve public rank JSON reports replace only `rank_assignments[0].hostname`
+and `rank_assignments[1].hostname`. Each of the three recorded hostnames maps
+to one distinct label, `research-node-1`, `research-node-2`, or `research-node-3`.
+The same hostname receives the same label across all runs and ranks. The
+original hostname strings and their lookup table are private.
 
-The JSON measurements and completion manifests were not modified.
+An earlier public copy assigned one label to all three hosts. The corrected
+labels restore the host relationships recorded in the archives. Every other
+byte of each rank report, including its run identifiers and measurements, matches
+the archived original. All six completion manifests match byte for byte.
 
-SHA256SUMS.txt records the hashes of the public evidence copies,
-including the sanitized logs. It is separate from the original
-archive checksums in REPRODUCIBILITY.md.
+## Checksums
 
-The experiments were not rerun.
-## JSON hostname anonymization
-
-The twelve public rank JSON reports have been anonymized.
-
-Three original hostnames were consistently replaced with:
-- research-node-1
-- research-node-2
-- research-node-3
-
-Both hostname fields within each report remain consistent.
-
-The mapping preserves relationships between measurement sets
-without publishing the original machine identifiers.
-
-The original archived JSON reports remain unchanged.
-
-Numerical measurements, run identifiers, rank assignments,
-and experimental results were not intentionally modified.
-
-Numerical equivalence with the archived originals must be
-verified independently before publication.
+`SHA256SUMS.txt` covers the public evidence, including the redacted files and
+this note. The original archives retain the SHA-256 hashes recorded in
+[REPRODUCIBILITY.md](../../REPRODUCIBILITY.md). The correction used the original
+records without rerunning the experiments.

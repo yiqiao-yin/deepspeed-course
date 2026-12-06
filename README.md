@@ -75,7 +75,7 @@ This repository provides a collection of basic frameworks and examples demonstra
 This repository is public; your credentials are not. Every key
 (`RUNPOD_API_KEY`, `HF_TOKEN`, `WANDB_API_KEY`) is read from the environment and
 never committed — a test scans every file on every push. The RunPod tooling
-never places your API key on provisioned hardware.
+never places your API key on rented hardware.
 
 See **[SECURITY.md](SECURITY.md)**.
 
@@ -318,7 +318,7 @@ Your GPU workload
 2. **Fair Scheduling**: SLURM ensures fair allocation based on priority/quota
 3. **Resource Isolation**: Prevents users from hogging all GPUs
 4. **Queue System**: Your job waits if resources aren't available
-5. **Accounting**: Tracks resource use and quotas
+5. **Accounting**: Tracks who uses what (billing, quotas)
 
 **What happens when you SSH:**
 - You land on a **login node** (no GPUs attached)
@@ -340,10 +340,11 @@ Run code immediately
 ```
 
 **Why no SLURM needed:**
-1. **Pre-allocated**: GPUs are attached when the pod starts
-2. **Dedicated Resources**: The pod has an assigned set of GPUs
-3. **Single User**: Jobs run directly on the pod
-4. **No scheduler queue**: Start commands once the pod is running
+1. **Pre-allocated**: You rent the entire pod upfront
+2. **Dedicated Resources**: Those GPUs are YOURS for the rental period
+3. **Single User**: No competition - it's like renting a whole server
+4. **Pay-per-use**: You're billed for the entire time pod is running
+5. **No scheduling**: Run whatever, whenever - you own the resources
 
 ---
 
@@ -353,6 +354,7 @@ Run code immediately
 |--------|-------------------|--------|
 | **Access Model** | Shared cluster | Dedicated pod |
 | **GPU Access** | Request via scheduler | Always available |
+| **When you pay** | Only when job runs | Entire pod lifetime |
 | **Multi-user** | Yes, hundreds | No, just you |
 | **Resource competition** | Yes, queue if busy | No, yours alone |
 | **Can run commands directly** | ❌ No (login node only) | ✅ Yes |
@@ -377,6 +379,10 @@ User B: Submit job when ready → GPU used 100%
 User C: Submit job when ready → GPU used 100%
 Total: 1 GPU, fully utilized, serves 3 users
 ```
+
+#### **Cost Model:**
+- **CoreWeave**: Pay only for GPU hours used (like AWS Lambda)
+- **RunPod**: Pay for entire rental period (like renting a car)
 
 #### **Scale:**
 - **SLURM** can manage 10,000+ GPUs across 1000+ nodes
@@ -416,8 +422,9 @@ This gives you RunPod-like experience, but:
 - Efficient: planes stay full
 
 #### **RunPod = Private Jet ✈️**
-- You have exclusive access during your reservation
+- You own/rent the jet for the day
 - Board anytime, no waiting
+- More expensive per person
 - Jet might sit idle while you're at lunch
 
 ---
@@ -427,6 +434,7 @@ This gives you RunPod-like experience, but:
 **Use SLURM/CoreWeave when:**
 - ✅ Running batch training jobs (submit and forget)
 - ✅ Need massive scale (100+ GPUs)
+- ✅ Want cost efficiency (only pay for actual compute)
 - ✅ Research/academic environment
 - ✅ Jobs can wait in queue
 - ✅ Training runs for hours/days
@@ -447,11 +455,11 @@ You **can** SSH into CoreWeave, but you're on a **login node without GPUs**. To 
 1. **Batch jobs**: `sbatch script.sh` (submit and check later)
 2. **Interactive**: `srun --gres=gpu:1 --pty bash` (wait for GPU, then interactive)
 
-RunPod attaches GPUs directly to your pod. CoreWeave makes you **request GPU time** because it's a **shared cluster**.
+RunPod gives you the GPU immediately because you're **renting the entire pod**. CoreWeave makes you **request GPU time** because it's a **shared cluster**.
 
 **Think of it like:**
-- **RunPod** = A dedicated pod (GPUs available while the pod runs)
-- **CoreWeave** = A shared cluster (GPUs allocated by the scheduler)
+- **RunPod** = Renting a whole Airbnb 🏠 (dedicated, always available)
+- **CoreWeave** = Using a hotel room 🏨 (book when you need it, efficient)
 
 ---
 
@@ -789,6 +797,11 @@ For language models or vision-language models, it is recommended to use the **Ru
 
 Best for: Large-scale distributed training, multi-node experiments
 
+**Pricing Summary:**
+- GPU Cost: $30.32 / hr
+- Running Pod Disk Cost: $0.011 / hr
+- Stopped Pod Disk Cost: $0.014 / hr
+
 **Pod Summary:**
 - 8x H200 SXM (1128 GB VRAM)
 - 2008 GB RAM • 224 vCPU
@@ -796,9 +809,14 @@ Best for: Large-scale distributed training, multi-node experiments
 
 ---
 
-**A40 Pod Setup**
+**Cost-Effective Single-GPU Setup**
 
 Best for: Long training runs, single-GPU experiments, development
+
+**Pricing Summary:**
+- GPU Cost: $4 / hr
+- Running Pod Disk Cost: $0.011 / hr
+- Stopped Pod Disk Cost: $0.014 / hr
 
 **Pod Summary:**
 - 10x A40 (480 GB VRAM)
