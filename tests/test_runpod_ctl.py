@@ -500,18 +500,21 @@ def main() -> int:
     #
     # Same class as the OCR lab that OOMed because its manifest omitted
     # --use-lora: a lab is its COMMAND, not just its code.
-    dropped = []
+    incorrect = []
     for name, spec_ in ctl.EXAMPLES.items():
         want = spec_.get("args")
         if not want:
             continue
         boot = ctl.bootstrap(name, spec_, "main", topic="t", dry_run=False)
-        if want not in boot:
-            dropped.append(name)
-    r.check(not dropped,
-            f"every registered `args` reaches the pod command "
+        launch = next((step for step in boot.split("; ")
+                       if step.endswith(") >> /workspace/run.log 2>&1")), "")
+        occurrences = launch.count(want)
+        if occurrences != 1:
+            incorrect.append((name, occurrences))
+    r.check(not incorrect,
+            f"every registered `args` reaches the pod launch command exactly once "
             f"({sum(1 for s in ctl.EXAMPLES.values() if s.get('args'))} examples)",
-            f"silently dropped for: {dropped[:6]}")
+            f"unexpected argument counts: {incorrect[:6]}")
 
     return r.finish()
 

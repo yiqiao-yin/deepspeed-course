@@ -1,0 +1,3 @@
+model=Qwen/Qwen3-0.6B
+arm=bf16
+world_size=2

@@ -1,0 +1,11 @@
+Eligible cohort: nonempty frozen base-model projection weights
+across all Qwen3 transformer layers.
+
+Included projections:
+q_proj, k_proj, v_proj, o_proj,
+gate_proj, up_proj, down_proj.
+
+Evaluate embeddings, normalization weights, shared weights,
+and trainable LoRA adapters separately.
+
+Do not exclude eligible weights based on observed shard behavior.

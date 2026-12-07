@@ -1,0 +1,21 @@
+[2026-11-28 01:35:10,258] [WARNING] [runner.py:214:fetch_hostfile] Unable to find hostfile, will proceed with training with local resources only.
+[2026-11-28 01:35:10,259] [INFO] [runner.py:618:main] cmd = /workspace/zero3-src/03_llms/14_zero3_quantized/.venv/bin/python -u -m deepspeed.launcher.launch --world_info=eyJsb2NhbGhvc3QiOiBbMCwgMV19 --master_addr=127.0.0.1 --master_port=29500 --enable_each_rank_log=None --log_level=info train_zero3.py --arm bf16 --model Qwen/Qwen3-0.6B --output-dir /workspace/zero3-evidence/B0-20261128T012943Z/runs
+[2026-11-28 01:35:11,871] [INFO] [launch.py:145:main] 0 NCCL_VERSION=2.25.1-1
+[2026-11-28 01:35:11,871] [INFO] [launch.py:145:main] 0 NV_LIBNCCL_DEV_PACKAGE=libnccl-dev=2.25.1-1+cuda12.8
+[2026-11-28 01:35:11,871] [INFO] [launch.py:145:main] 0 NV_LIBNCCL_DEV_PACKAGE_NAME=libnccl-dev
+[2026-11-28 01:35:11,871] [INFO] [launch.py:145:main] 0 NV_LIBNCCL_DEV_PACKAGE_VERSION=2.25.1-1
+[2026-11-28 01:35:11,871] [INFO] [launch.py:145:main] 0 NV_LIBNCCL_PACKAGE=libnccl2=2.25.1-1+cuda12.8
+[2026-11-28 01:35:11,871] [INFO] [launch.py:145:main] 0 NV_LIBNCCL_PACKAGE_NAME=libnccl2
+[2026-11-28 01:35:11,871] [INFO] [launch.py:145:main] 0 NV_LIBNCCL_PACKAGE_VERSION=2.25.1-1
+[2026-11-28 01:35:11,871] [INFO] [launch.py:152:main] WORLD INFO DICT: {'localhost': [0, 1]}
+[2026-11-28 01:35:11,871] [INFO] [launch.py:158:main] nnodes=1, num_local_procs=2, node_rank=0
+[2026-11-28 01:35:11,871] [INFO] [launch.py:169:main] global_rank_mapping=defaultdict(<class 'list'>, {'localhost': [0, 1]})
+[2026-11-28 01:35:11,871] [INFO] [launch.py:170:main] dist_world_size=2
+[2026-11-28 01:35:11,871] [INFO] [launch.py:174:main] Setting CUDA_VISIBLE_DEVICES=0,1
+[2026-11-28 01:35:11,872] [INFO] [launch.py:245:main] process 956 spawned with command: ['/workspace/zero3-src/03_llms/14_zero3_quantized/.venv/bin/python', '-u', 'train_zero3.py', '--local_rank=0', '--arm', 'bf16', '--model', 'Qwen/Qwen3-0.6B', '--output-dir', '/workspace/zero3-evidence/B0-20261128T012943Z/runs']
+[2026-11-28 01:35:11,872] [INFO] [launch.py:245:main] process 957 spawned with command: ['/workspace/zero3-src/03_llms/14_zero3_quantized/.venv/bin/python', '-u', 'train_zero3.py', '--local_rank=1', '--arm', 'bf16', '--model', 'Qwen/Qwen3-0.6B', '--output-dir', '/workspace/zero3-evidence/B0-20261128T012943Z/runs']
+Saved /workspace/zero3-evidence/B0-20261128T012943Z/runs/bf16-6afirxf8/bf16_rank1.json
+Saved /workspace/zero3-evidence/B0-20261128T012943Z/runs/bf16-6afirxf8/bf16_rank0.json
+All rank measurements saved in /workspace/zero3-evidence/B0-20261128T012943Z/runs/bf16-6afirxf8
+[2026-11-28 01:35:22,874] [INFO] [launch.py:285:main] Process 957 exits successfully.
+[2026-11-28 01:35:22,874] [INFO] [launch.py:285:main] Process 956 exits successfully.

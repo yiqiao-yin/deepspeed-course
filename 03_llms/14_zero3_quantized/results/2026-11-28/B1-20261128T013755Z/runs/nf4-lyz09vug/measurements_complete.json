@@ -1,0 +1,9 @@
+{
+  "run_id": "nf4-lyz09vug",
+  "arm": "nf4",
+  "world_size": 2,
+  "rank_files": [
+    "nf4_rank0.json",
+    "nf4_rank1.json"
+  ]
+}

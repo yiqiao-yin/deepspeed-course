@@ -1,0 +1,17 @@
+Rank 0:
+  Eligible tensors: 196
+  logical_parameters: 601096192
+  shard_elements: 300548096
+  partitioned_tensors: 702
+  missing_shard_tensors: 0
+  unknown_logical_parameter_tensors: 0
+  trainable_parameters: 5046272
+Rank 1:
+  Eligible tensors: 196
+  logical_parameters: 601096192
+  shard_elements: 300548096
+  partitioned_tensors: 702
+  missing_shard_tensors: 0
+  unknown_logical_parameter_tensors: 0
+  trainable_parameters: 5046272
+BF16 REPLICATION VALIDATION PASSED

@@ -1,0 +1,9 @@
+{
+  "run_id": "bf16-kigzgn31",
+  "arm": "bf16",
+  "world_size": 2,
+  "rank_files": [
+    "bf16_rank0.json",
+    "bf16_rank1.json"
+  ]
+}
